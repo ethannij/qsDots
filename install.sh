@@ -16,7 +16,7 @@ DRY_RUN=0
 STOW_ONLY=0
 
 # ---------------------------------------------------------------------------
-# Package lists (from README)
+# Package lists
 # ---------------------------------------------------------------------------
 OFFICIAL_PKGS=(
   hyprland hypridle hyprlock hyprsunset
@@ -46,7 +46,7 @@ AUR_PKGS=(
 
 OPTIONAL_NOTE="neovim btop rofi vesktop Steam Heroic Discord OBS (and other matugen-themed apps)"
 
-# Stow packages: name -> target directory
+# Stow packages
 STOW_PACKAGES=(config local home)
 declare -A STOW_TARGETS=(
   [config]="$HOME/.config"
@@ -178,6 +178,61 @@ find_aur_helper() {
   fi
 }
 
+# Build and install paru from the AUR when no helper is present.
+install_paru() {
+  local build_dir=""
+  local deps=()
+
+  info "Neither yay nor paru found. paru is needed for AUR packages."
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to install paru from the AUR (git clone + makepkg)."
+    return 1
+  fi
+
+  if ! ask "Install paru from the AUR now?"; then
+    warn "Skipping paru install."
+    return 1
+  fi
+
+  for p in base-devel git; do
+    # base-devel is a group; treat as missing if makepkg is absent
+    if [[ "$p" == "base-devel" ]]; then
+      if ! command -v makepkg >/dev/null 2>&1; then
+        deps+=("$p")
+      fi
+    elif ! pkg_installed "$p"; then
+      deps+=("$p")
+    fi
+  done
+
+  if ((${#deps[@]} > 0)); then
+    info "paru build requires: ${deps[*]}"
+    if ! ask "Install build dependencies with pacman?"; then
+      warn "Cannot build paru without ${deps[*]}."
+      return 1
+    fi
+    sudo pacman -S --needed --noconfirm "${deps[@]}"
+  fi
+
+  build_dir="$(mktemp -d "${TMPDIR:-/tmp}/qsDots-paru.XXXXXX")"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$build_dir'" RETURN
+
+  info "Cloning paru AUR package…"
+  git clone --depth=1 https://aur.archlinux.org/paru.git "$build_dir/paru"
+  info "Building and installing paru (this may take a while)…"
+  (cd "$build_dir/paru" && makepkg -si --needed --noconfirm)
+
+  if ! command -v paru >/dev/null 2>&1; then
+    err "paru install finished but 'paru' is not on PATH."
+    return 1
+  fi
+
+  ok "paru is installed."
+  return 0
+}
+
 install_packages() {
   local missing_official=()
   local missing_aur=()
@@ -199,11 +254,18 @@ install_packages() {
   if ((${#missing_aur[@]} > 0)); then
     info "Missing AUR packages (${#missing_aur[@]}):"
     printf '  %s\n' "${missing_aur[@]}"
+    helper="$(find_aur_helper)"
+    if [[ -z "$helper" ]]; then
+      warn "No AUR helper detected (yay/paru). Will offer to install paru if you continue."
+    fi
   fi
   info "Optional (not auto-installed): ${OPTIONAL_NOTE}"
 
   if (( DRY_RUN )); then
     warn "[dry-run] Would ask to install the missing packages above."
+    if ((${#missing_aur[@]} > 0)) && [[ -z "$(find_aur_helper)" ]]; then
+      install_paru || true
+    fi
     return 0
   fi
 
@@ -220,10 +282,13 @@ install_packages() {
   if ((${#missing_aur[@]} > 0)); then
     helper="$(find_aur_helper)"
     if [[ -z "$helper" ]]; then
-      err "AUR packages are missing but neither yay nor paru was found."
-      err "Install an AUR helper, then re-run this script (or install these by hand):"
-      printf '  %s\n' "${missing_aur[@]}" >&2
-      die "Aborting AUR install step."
+      if install_paru; then
+        helper=paru
+      else
+        err "AUR packages need yay or paru. Install one, then re-run (or install these by hand):"
+        printf '  %s\n' "${missing_aur[@]}" >&2
+        die "Aborting AUR install step."
+      fi
     fi
     info "Installing AUR packages with ${helper}…"
     "$helper" -S --needed --noconfirm "${missing_aur[@]}"
