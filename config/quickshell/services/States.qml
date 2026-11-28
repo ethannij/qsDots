@@ -94,11 +94,33 @@ Singleton {
         onExited: file.reload()
     }
 
+    property bool suppressWatch: false
+
+    Timer {
+        id: suppressWatchTimer
+        interval: 400
+        onTriggered: root.suppressWatch = false
+    }
+
+    Timer {
+        id: saveTimer
+        interval: 75
+        onTriggered: {
+            if (!file.loaded || !root.allowWrites)
+                return;
+            root.suppressWatch = true;
+            suppressWatchTimer.restart();
+            file.writeAdapter();
+        }
+    }
+
     FileView {
         id: file
         path: root.path
         watchChanges: true
         onFileChanged: {
+            if (root.suppressWatch)
+                return;
             // External edits only. Don't persist defaults mid-reload.
             root.allowWrites = false;
             reload();
@@ -115,7 +137,15 @@ Singleton {
         }
         onAdapterUpdated: {
             if (loaded && root.allowWrites)
-                writeAdapter();
+                saveTimer.restart();
+        }
+        onSaved: {
+            root.suppressWatch = true;
+            suppressWatchTimer.restart();
+        }
+        onSaveFailed: {
+            root.suppressWatch = false;
+            suppressWatchTimer.stop();
         }
         onLoadFailed: root.seedFromDefaults()
         Component.onCompleted: root.markReady()

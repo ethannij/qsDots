@@ -150,9 +150,12 @@ Window {
                                 }
                                 PillSwitch {
                                     id: twentyFourHourClockSwitch
-                                    checked: States.twentyFourHourClock
-                                    onCheckedChanged: {
-                                        States.twentyFourHourClock = checked;
+                                    onClicked: States.twentyFourHourClock = !States.twentyFourHourClock
+
+                                    Binding {
+                                        target: twentyFourHourClockSwitch
+                                        property: "checked"
+                                        value: States.twentyFourHourClock
                                     }
                                 }
                             }
@@ -382,8 +385,14 @@ Window {
                                     }
 
                                     PillSwitch {
-                                        checked: States.pinBatteryOnAlert
-                                        onCheckedChanged: States.pinBatteryOnAlert = checked
+                                        id: pinBatteryOnAlertSwitch
+                                        onClicked: States.pinBatteryOnAlert = !States.pinBatteryOnAlert
+
+                                        Binding {
+                                            target: pinBatteryOnAlertSwitch
+                                            property: "checked"
+                                            value: States.pinBatteryOnAlert
+                                        }
                                     }
                                 }
 
@@ -452,8 +461,14 @@ Window {
                                     }
 
                                     PillSwitch {
-                                        checked: States.showVolumeFace
-                                        onCheckedChanged: States.showVolumeFace = checked
+                                        id: volumeFaceSwitch
+                                        onClicked: States.showVolumeFace = !States.showVolumeFace
+
+                                        Binding {
+                                            target: volumeFaceSwitch
+                                            property: "checked"
+                                            value: States.showVolumeFace
+                                        }
                                     }
                                 }
 
@@ -509,8 +524,14 @@ Window {
                                     }
 
                                     PillSwitch {
-                                        checked: States.showWifiStatus
-                                        onCheckedChanged: States.showWifiStatus = checked
+                                        id: wifiStatusSwitch
+                                        onClicked: States.showWifiStatus = !States.showWifiStatus
+
+                                        Binding {
+                                            target: wifiStatusSwitch
+                                            property: "checked"
+                                            value: States.showWifiStatus
+                                        }
                                     }
                                 }
 
@@ -524,8 +545,14 @@ Window {
                                     }
 
                                     PillSwitch {
-                                        checked: States.showBluetoothStatus
-                                        onCheckedChanged: States.showBluetoothStatus = checked
+                                        id: bluetoothStatusSwitch
+                                        onClicked: States.showBluetoothStatus = !States.showBluetoothStatus
+
+                                        Binding {
+                                            target: bluetoothStatusSwitch
+                                            property: "checked"
+                                            value: States.showBluetoothStatus
+                                        }
                                     }
                                 }
 
@@ -539,8 +566,14 @@ Window {
                                     }
 
                                     PillSwitch {
-                                        checked: States.showGamemodeStatus
-                                        onCheckedChanged: States.showGamemodeStatus = checked
+                                        id: gamemodeStatusSwitch
+                                        onClicked: States.showGamemodeStatus = !States.showGamemodeStatus
+
+                                        Binding {
+                                            target: gamemodeStatusSwitch
+                                            property: "checked"
+                                            value: States.showGamemodeStatus
+                                        }
                                     }
                                 }
 
@@ -554,8 +587,14 @@ Window {
                                     }
 
                                     PillSwitch {
-                                        checked: States.liveMediaVisualizer
-                                        onCheckedChanged: States.liveMediaVisualizer = checked
+                                        id: liveMediaVisualizerSwitch
+                                        onClicked: States.liveMediaVisualizer = !States.liveMediaVisualizer
+
+                                        Binding {
+                                            target: liveMediaVisualizerSwitch
+                                            property: "checked"
+                                            value: States.liveMediaVisualizer
+                                        }
                                     }
                                 }
                             }
