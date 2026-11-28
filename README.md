@@ -12,7 +12,7 @@ adw-gtk-theme papirus-icon-theme papirus-folders
 gtk3 dconf gsettings-desktop-schemas qt6-wayland qt6-imageformats qt6-declarative`
 
 Default apps: `floorp-bin kitty nautilus wlogout`
-Cursors: `moga-white-cursors`
+Cursors: `Moga-White` (vendored in `assets/Moga-White.zip`, installed by `./install.sh`)
 
 Optional / themed by matugen: `neovim btop rofi vesktop Steam Heroic GTK Kitty Discord OBS etc`
 
@@ -22,8 +22,10 @@ Supports WLED + HyperHDR ambient lights
 Designed on a 32:9 ultrawide OLED
 
 ### Install
-`./install.sh` - Just stows files, will not check dependencies  
-Make sure to backup your original configs and ~/.local/state/quickshell (if it exists). Stow will not overwrite your files
+`./install.sh` — guided install (packages, Moga-White cursors, conflict backup, stow).  
+`./install.sh --stow-only` — skip packages/services.  
+`./install.sh --dry-run` — report only.  
+Confirm before any filesystem changes. Stow will not overwrite existing files; conflicts can be moved to `~/.qsDots-backup/`.
 
 
 ### Features

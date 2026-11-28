@@ -41,7 +41,6 @@ AUR_PKGS=(
   papirus-folders
   floorp-bin
   wlogout
-  moga-white-cursors
 )
 
 OPTIONAL_NOTE="neovim btop rofi vesktop Steam Heroic Discord OBS (and other matugen-themed apps)"
@@ -311,6 +310,84 @@ install_packages() {
 }
 
 # ---------------------------------------------------------------------------
+# Vendored cursor theme (not an AUR package)
+# ---------------------------------------------------------------------------
+install_moga_cursors() {
+  local zip="$REPO_ROOT/assets/Moga-White.zip"
+  local dest="$HOME/.local/share/icons/Moga-White"
+  local tmp=""
+  local inner=""
+
+  if [[ ! -f "$zip" ]]; then
+    warn "Missing cursor archive: $zip — skipping Moga-White install."
+    return 1
+  fi
+
+  if [[ -f "$dest/index.theme" ]]; then
+    ok "Moga-White cursors already present at ${dest}"
+    return 0
+  fi
+
+  info "Moga-White cursors are vendored at assets/Moga-White.zip"
+  info "Install target: ${dest}"
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to extract Moga-White cursors into ${dest}"
+    return 0
+  fi
+
+  if ! ask "Install Moga-White cursors to ~/.local/share/icons/?"; then
+    warn "Skipping cursor install. Hyprland expects XCURSOR_THEME=Moga-White."
+    return 1
+  fi
+
+  if ! command -v unzip >/dev/null 2>&1; then
+    if ask "unzip is required — install it with pacman?"; then
+      sudo pacman -S --needed --noconfirm unzip
+    else
+      err "Cannot extract cursors without unzip."
+      return 1
+    fi
+  fi
+
+  if [[ -e "$dest" || -L "$dest" ]]; then
+    warn "Path exists but does not look like a complete Moga-White theme: $dest"
+    if ! ask "Move it aside to ~/.qsDots-backup and replace with Moga-White?"; then
+      warn "Left existing path unchanged."
+      return 1
+    fi
+    BACKUP_ROOT="${BACKUP_ROOT:-$HOME/.qsDots-backup/$(date +%Y%m%d-%H%M%S)}"
+    mkdir -p "$BACKUP_ROOT/local/share/icons"
+    mv "$dest" "$BACKUP_ROOT/local/share/icons/Moga-White"
+    info "Moved: $dest -> $BACKUP_ROOT/local/share/icons/Moga-White"
+  fi
+
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/qsDots-moga.XXXXXX")"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$tmp'" RETURN
+
+  info "Extracting Moga-White…"
+  if ! unzip -q "$zip" -d "$tmp"; then
+    err "Failed to unzip $zip"
+    return 1
+  fi
+
+  # Archive layout: Moga-White/Moga-White/{cursors,index.theme,cursor.theme}
+  if [[ -f "$tmp/Moga-White/Moga-White/index.theme" ]]; then
+    inner="$tmp/Moga-White/Moga-White"
+  elif [[ -f "$tmp/Moga-White/index.theme" ]]; then
+    inner="$tmp/Moga-White"
+  else
+    err "Unexpected archive layout in $zip (no index.theme found)."
+    return 1
+  fi
+
+  mkdir -p "$(dirname "$dest")"
+  mv "$inner" "$dest"
+  ok "Installed Moga-White cursors -> ${dest}"
+}
+
+# ---------------------------------------------------------------------------
 # Services
 # ---------------------------------------------------------------------------
 unit_exists() {
@@ -536,6 +613,7 @@ main() {
     info "Skipping package and service steps (--stow-only)."
   fi
 
+  install_moga_cursors || true
   handle_stow || true
   print_notes
 }
