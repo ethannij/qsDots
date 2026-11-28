@@ -6,7 +6,7 @@ import QtQuick
 Singleton {
     readonly property string proportionalFamily: "Google Sans"
     readonly property string monospaceFamily: "Google Sans Code"
-    readonly property string iconFamily: "JetBrainsMono Nerd Font Propo"
+    readonly property string iconFamily: "GoogleSansCode Nerd Font Propo"
 
     readonly property font body: Qt.font({
         family: proportionalFamily,

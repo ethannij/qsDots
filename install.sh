@@ -1,10 +1,465 @@
 #!/usr/bin/env bash
-
-# Stow config files from dots -> home
+#
+# qsDots installer — interactive, confirm-before-change.
+# Usage:
+#   ./install.sh              # full guided install
+#   ./install.sh --stow-only  # skip package / service steps
+#   ./install.sh --dry-run    # report only, change nothing
+#
 
 set -euo pipefail
-cd "$(dirname "$(readlink -f "$0")")"
 
-stow -v -t "$HOME/.config" config
-stow -v -t "$HOME/.local" local
-stow -v -t "$HOME" home
+REPO_ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+cd "$REPO_ROOT"
+
+DRY_RUN=0
+STOW_ONLY=0
+
+# ---------------------------------------------------------------------------
+# Package lists (from README)
+# ---------------------------------------------------------------------------
+OFFICIAL_PKGS=(
+  hyprland hypridle hyprlock hyprsunset
+  xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+  stow
+  pipewire pipewire-pulse wireplumber
+  networkmanager bluez bluez-utils upower
+  imagemagick inotify-tools curl brightnessctl playerctl cava
+  ttf-googlesanscode-nerd
+  papirus-icon-theme
+  gtk3 dconf gsettings-desktop-schemas
+  qt6-wayland qt6-imageformats qt6-declarative
+  kitty nautilus
+)
+
+AUR_PKGS=(
+  quickshell-git
+  awww
+  matugen
+  ttf-google-sans
+  adw-gtk-theme
+  papirus-folders
+  floorp-bin
+  wlogout
+  moga-white-cursors
+)
+
+OPTIONAL_NOTE="neovim btop rofi vesktop Steam Heroic Discord OBS (and other matugen-themed apps)"
+
+# Stow packages: name -> target directory
+STOW_PACKAGES=(config local home)
+declare -A STOW_TARGETS=(
+  [config]="$HOME/.config"
+  [local]="$HOME/.local"
+  [home]="$HOME"
+)
+
+BACKUP_ROOT=""
+CONFLICTS=()
+
+# ---------------------------------------------------------------------------
+# UI helpers
+# ---------------------------------------------------------------------------
+if [[ -t 1 ]]; then
+  C_RESET=$'\033[0m'
+  C_BOLD=$'\033[1m'
+  C_DIM=$'\033[2m'
+  C_RED=$'\033[31m'
+  C_GREEN=$'\033[32m'
+  C_YELLOW=$'\033[33m'
+  C_CYAN=$'\033[36m'
+else
+  C_RESET= C_BOLD= C_DIM= C_RED= C_GREEN= C_YELLOW= C_CYAN=
+fi
+
+info()  { printf '%s==>%s %s\n' "${C_CYAN}${C_BOLD}" "${C_RESET}" "$*"; }
+ok()    { printf '%s==>%s %s\n' "${C_GREEN}${C_BOLD}" "${C_RESET}" "$*"; }
+warn()  { printf '%s==>%s %s\n' "${C_YELLOW}${C_BOLD}" "${C_RESET}" "$*"; }
+err()   { printf '%s==>%s %s\n' "${C_RED}${C_BOLD}" "${C_RESET}" "$*" >&2; }
+
+ask() {
+  # Default NO. Returns 0 only on y/yes.
+  local prompt="$1"
+  local reply=""
+  if (( DRY_RUN )); then
+    printf '%s[dry-run]%s would ask: %s -> skipping (no)\n' "${C_DIM}" "${C_RESET}" "$prompt"
+    return 1
+  fi
+  printf '%s?%s %s [y/N] ' "${C_YELLOW}${C_BOLD}" "${C_RESET}" "$prompt"
+  read -r reply || true
+  case "${reply,,}" in
+    y|yes) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+die() {
+  err "$*"
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Usage: ./install.sh [--stow-only] [--dry-run] [-h|--help]
+
+  --stow-only   Skip package install and service enable prompts
+  --dry-run     Print planned actions; make no filesystem changes
+  -h, --help    Show this help
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# Args
+# ---------------------------------------------------------------------------
+parse_args() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --stow-only) STOW_ONLY=1 ;;
+      --dry-run)   DRY_RUN=1 ;;
+      -h|--help)   usage; exit 0 ;;
+      *) die "Unknown option: $1 (try --help)" ;;
+    esac
+    shift
+  done
+}
+
+# ---------------------------------------------------------------------------
+# Preconditions
+# ---------------------------------------------------------------------------
+check_preconditions() {
+  if [[ "$(id -u)" -eq 0 ]]; then
+    die "Do not run as root. Run as your user; sudo is used only when needed."
+  fi
+
+  if [[ ! -f /etc/os-release ]]; then
+    die "Cannot detect OS (/etc/os-release missing)."
+  fi
+  # shellcheck source=/dev/null
+  . /etc/os-release
+  if [[ "${ID:-}" != "arch" && "${ID_LIKE:-}" != *arch* ]]; then
+    die "This installer targets Arch Linux (detected ID=${ID:-unknown})."
+  fi
+
+  for pkg in "${STOW_PACKAGES[@]}"; do
+    [[ -d "$REPO_ROOT/$pkg" ]] || die "Missing package directory: $REPO_ROOT/$pkg"
+  done
+
+  if (( DRY_RUN )); then
+    warn "Dry-run mode: no packages, backups, stows, or services will change."
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Packages
+# ---------------------------------------------------------------------------
+pkg_installed() {
+  pacman -Q "$1" &>/dev/null
+}
+
+collect_missing() {
+  local -n _src=$1
+  local -n _dst=$2
+  local p
+  _dst=()
+  for p in "${_src[@]}"; do
+    if ! pkg_installed "$p"; then
+      _dst+=("$p")
+    fi
+  done
+}
+
+find_aur_helper() {
+  if command -v yay >/dev/null 2>&1; then
+    echo yay
+  elif command -v paru >/dev/null 2>&1; then
+    echo paru
+  else
+    echo ""
+  fi
+}
+
+install_packages() {
+  local missing_official=()
+  local missing_aur=()
+  local helper=""
+
+  info "Checking required packages…"
+  collect_missing OFFICIAL_PKGS missing_official
+  collect_missing AUR_PKGS missing_aur
+
+  if ((${#missing_official[@]} == 0)) && ((${#missing_aur[@]} == 0)); then
+    ok "All required packages are already installed."
+    return 0
+  fi
+
+  if ((${#missing_official[@]} > 0)); then
+    info "Missing official packages (${#missing_official[@]}):"
+    printf '  %s\n' "${missing_official[@]}"
+  fi
+  if ((${#missing_aur[@]} > 0)); then
+    info "Missing AUR packages (${#missing_aur[@]}):"
+    printf '  %s\n' "${missing_aur[@]}"
+  fi
+  info "Optional (not auto-installed): ${OPTIONAL_NOTE}"
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to install the missing packages above."
+    return 0
+  fi
+
+  if ! ask "Install missing packages now?"; then
+    warn "Skipping package install. Stow may still proceed, but the shell may not run."
+    return 0
+  fi
+
+  if ((${#missing_official[@]} > 0)); then
+    info "Installing official packages with pacman…"
+    sudo pacman -S --needed --noconfirm "${missing_official[@]}"
+  fi
+
+  if ((${#missing_aur[@]} > 0)); then
+    helper="$(find_aur_helper)"
+    if [[ -z "$helper" ]]; then
+      err "AUR packages are missing but neither yay nor paru was found."
+      err "Install an AUR helper, then re-run this script (or install these by hand):"
+      printf '  %s\n' "${missing_aur[@]}" >&2
+      die "Aborting AUR install step."
+    fi
+    info "Installing AUR packages with ${helper}…"
+    "$helper" -S --needed --noconfirm "${missing_aur[@]}"
+  fi
+
+  ok "Package install finished."
+}
+
+# ---------------------------------------------------------------------------
+# Services
+# ---------------------------------------------------------------------------
+unit_exists() {
+  systemctl list-unit-files "$1" --no-legend 2>/dev/null | grep -q .
+}
+
+unit_active() {
+  systemctl is-active --quiet "$1" 2>/dev/null
+}
+
+maybe_enable_services() {
+  local units=()
+  local u
+
+  for u in NetworkManager.service bluetooth.service; do
+    if unit_exists "$u" && ! unit_active "$u"; then
+      units+=("$u")
+    fi
+  done
+
+  if ((${#units[@]} == 0)); then
+    return 0
+  fi
+
+  info "Inactive system services that qsDots usually wants enabled:"
+  printf '  %s\n' "${units[@]}"
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to enable: ${units[*]}"
+    return 0
+  fi
+
+  if ask "Enable and start these services now (systemctl enable --now)?"; then
+    sudo systemctl enable --now "${units[@]}"
+    ok "Enabled: ${units[*]}"
+  else
+    warn "Left services unchanged."
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Stow conflict detection / backup
+# ---------------------------------------------------------------------------
+# Resolve whether a destination path conflicts with a planned stow.
+# Conflict = path exists AND is not already a symlink into this repo.
+is_repo_symlink() {
+  local dest="$1"
+  [[ -L "$dest" ]] || return 1
+  local resolved
+  resolved="$(readlink -f "$dest" 2>/dev/null || true)"
+  [[ -n "$resolved" && "$resolved" == "$REPO_ROOT"/* ]]
+}
+
+scan_package_conflicts() {
+  local pkg="$1"
+  local target="$2"
+  local pkg_dir="$REPO_ROOT/$pkg"
+  local rel dest
+
+  while IFS= read -r -d '' rel; do
+    dest="${target}/${rel}"
+    if [[ -e "$dest" || -L "$dest" ]]; then
+      if is_repo_symlink "$dest"; then
+        continue
+      fi
+      # Directory that only exists as a container is fine for stow if empty of
+      # conflicting children — but stow also fails on an existing non-symlink
+      # file/dir at the leaf. Flag any existing path that isn't ours.
+      CONFLICTS+=("$dest")
+    fi
+  done < <(cd "$pkg_dir" && find . -mindepth 1 \( -type f -o -type l \) -print0 | sed -z 's|^\./||')
+}
+
+scan_all_conflicts() {
+  CONFLICTS=()
+  local pkg
+  for pkg in "${STOW_PACKAGES[@]}"; do
+    scan_package_conflicts "$pkg" "${STOW_TARGETS[$pkg]}"
+  done
+}
+
+print_stow_plan() {
+  local pkg
+  info "Planned stow operations:"
+  for pkg in "${STOW_PACKAGES[@]}"; do
+    printf '  stow -v -t %s %s\n' "${STOW_TARGETS[$pkg]}" "$pkg"
+  done
+  printf '%s\n' "${C_DIM}  (from ${REPO_ROOT})${C_RESET}"
+}
+
+print_conflicts() {
+  local c
+  if ((${#CONFLICTS[@]} == 0)); then
+    ok "No stow conflicts detected."
+    return 0
+  fi
+  warn "Found ${#CONFLICTS[@]} conflicting path(s) (already exist, not owned by this repo):"
+  for c in "${CONFLICTS[@]}"; do
+    printf '  %s\n' "$c"
+  done
+  warn "Notable paths often conflict: ~/.config/hypr, ~/.config/quickshell, ~/.local/state/quickshell, ~/.oh-my-zsh"
+}
+
+backup_conflicts() {
+  local c rel dest_dir
+  BACKUP_ROOT="${HOME}/.qsDots-backup/$(date +%Y%m%d-%H%M%S)"
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would move conflicts into ${BACKUP_ROOT}/"
+    return 0
+  fi
+
+  info "Backing up conflicts to ${BACKUP_ROOT}"
+  mkdir -p "$BACKUP_ROOT"
+
+  for c in "${CONFLICTS[@]}"; do
+    # Preserve path relative to $HOME when under home; otherwise use absolute-ish key
+    if [[ "$c" == "$HOME"/* ]]; then
+      rel="${c#"$HOME"/}"
+    else
+      rel="${c#/}"
+    fi
+    dest_dir="$BACKUP_ROOT/$(dirname "$rel")"
+    mkdir -p "$dest_dir"
+    mv "$c" "$BACKUP_ROOT/$rel"
+    info "Moved: $c -> $BACKUP_ROOT/$rel"
+  done
+  ok "Backup complete: $BACKUP_ROOT"
+}
+
+ensure_stow_parents() {
+  if (( DRY_RUN )); then
+    return 0
+  fi
+  mkdir -p "$HOME/.config" "$HOME/.local"
+}
+
+run_stow() {
+  local pkg
+  if ! command -v stow >/dev/null 2>&1; then
+    die "stow is not installed. Install the 'stow' package and re-run."
+  fi
+
+  ensure_stow_parents
+
+  for pkg in "${STOW_PACKAGES[@]}"; do
+    info "Stowing ${pkg} -> ${STOW_TARGETS[$pkg]}"
+    if (( DRY_RUN )); then
+      warn "[dry-run] stow -v -t ${STOW_TARGETS[$pkg]} ${pkg}"
+      continue
+    fi
+    if ! stow -v -t "${STOW_TARGETS[$pkg]}" "$pkg"; then
+      die "stow failed for package '${pkg}'. Prior files (if backed up) are in ${BACKUP_ROOT:-<none>}."
+    fi
+  done
+  ok "Stow finished."
+}
+
+handle_stow() {
+  print_stow_plan
+  scan_all_conflicts
+  print_conflicts
+
+  if ((${#CONFLICTS[@]} > 0)); then
+    if (( DRY_RUN )); then
+      warn "[dry-run] Would ask to back up conflicts, then ask to stow."
+      print_stow_plan
+      return 0
+    fi
+    if ! ask "Move conflicting paths to ~/.qsDots-backup/<timestamp>/ so stow can proceed?"; then
+      warn "Conflicts left in place. Stow will likely fail — aborting before changes."
+      return 1
+    fi
+    backup_conflicts
+  fi
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask for final stow confirmation."
+    return 0
+  fi
+
+  if ! ask "Create symlinks with stow now?"; then
+    warn "Skipped stow. No symlinks created."
+    return 1
+  fi
+
+  run_stow
+}
+
+# ---------------------------------------------------------------------------
+# Post-install notes
+# ---------------------------------------------------------------------------
+print_notes() {
+  cat <<EOF
+
+${C_BOLD}Next steps${C_RESET}
+  • qsDots runs as a ${C_BOLD}Hyprland${C_RESET} session. Log out and choose Hyprland
+    at your display manager (Plasma/GNOME/etc. stay installed).
+  • On Hyprland start, autostart launches: awww-daemon, qs (quickshell), hypridle, hyprsunset.
+  • Optional packages you may want later: ${OPTIONAL_NOTE}
+EOF
+  if [[ -n "$BACKUP_ROOT" ]]; then
+    printf '  • Your previous files were moved to: %s\n' "$BACKUP_ROOT"
+  fi
+  printf '\n'
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+main() {
+  parse_args "$@"
+  check_preconditions
+
+  info "qsDots installer"
+  printf '  repo: %s\n' "$REPO_ROOT"
+  printf '  home: %s\n' "$HOME"
+
+  if (( ! STOW_ONLY )); then
+    install_packages
+    maybe_enable_services
+  else
+    info "Skipping package and service steps (--stow-only)."
+  fi
+
+  handle_stow || true
+  print_notes
+}
+
+main "$@"

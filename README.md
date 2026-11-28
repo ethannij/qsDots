@@ -7,7 +7,7 @@ Required:
 xdg-desktop-portal-hyprland xdg-desktop-portal-gtk stow
 pipewire pipewire-pulse wireplumber networkmanager bluez bluez-utils upower
 imagemagick inotify-tools curl brightnessctl playerctl cava
-ttf-google-sans ttf-googlesanscode-nerd ttf-jetbrains-mono-nerd
+ttf-google-sans ttf-googlesanscode-nerd
 adw-gtk-theme papirus-icon-theme papirus-folders
 gtk3 dconf gsettings-desktop-schemas qt6-wayland qt6-imageformats qt6-declarative`
 
