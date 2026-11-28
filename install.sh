@@ -178,10 +178,19 @@ find_aur_helper() {
   fi
 }
 
+# True if base-devel essentials for makepkg are present (makepkg alone is not enough —
+# it ships with pacman; fakeroot/debugedit come from the base-devel group).
+base_devel_ready() {
+  command -v fakeroot >/dev/null 2>&1 \
+    && command -v debugedit >/dev/null 2>&1 \
+    && command -v gcc >/dev/null 2>&1 \
+    && command -v make >/dev/null 2>&1
+}
+
 # Build and install paru from the AUR when no helper is present.
 install_paru() {
   local build_dir=""
-  local deps=()
+  local need_build_deps=0
 
   info "Neither yay nor paru found. paru is needed for AUR packages."
 
@@ -195,24 +204,21 @@ install_paru() {
     return 1
   fi
 
-  for p in base-devel git; do
-    # base-devel is a group; treat as missing if makepkg is absent
-    if [[ "$p" == "base-devel" ]]; then
-      if ! command -v makepkg >/dev/null 2>&1; then
-        deps+=("$p")
-      fi
-    elif ! pkg_installed "$p"; then
-      deps+=("$p")
-    fi
-  done
+  if ! base_devel_ready || ! pkg_installed git; then
+    need_build_deps=1
+  fi
 
-  if ((${#deps[@]} > 0)); then
-    info "paru build requires: ${deps[*]}"
-    if ! ask "Install build dependencies with pacman?"; then
-      warn "Cannot build paru without ${deps[*]}."
+  if (( need_build_deps )); then
+    info "paru build requires the base-devel group and git (provides fakeroot, debugedit, gcc, …)."
+    if ! ask "Install base-devel and git with pacman (--needed)?"; then
+      warn "Cannot build paru without base-devel and git."
       return 1
     fi
-    sudo pacman -S --needed --noconfirm "${deps[@]}"
+    sudo pacman -S --needed --noconfirm base-devel git
+    if ! base_devel_ready; then
+      err "base-devel still incomplete after install (need fakeroot, debugedit, gcc, make)."
+      return 1
+    fi
   fi
 
   build_dir="$(mktemp -d "${TMPDIR:-/tmp}/qsDots-paru.XXXXXX")"
@@ -220,9 +226,16 @@ install_paru() {
   trap "rm -rf '$build_dir'" RETURN
 
   info "Cloning paru AUR package…"
-  git clone --depth=1 https://aur.archlinux.org/paru.git "$build_dir/paru"
+  git clone --depth=1 https://aur.archlinux.org/paru.git "$build_dir/paru" || {
+    err "Failed to clone paru from the AUR."
+    return 1
+  }
   info "Building and installing paru (this may take a while)…"
-  (cd "$build_dir/paru" && makepkg -si --needed --noconfirm)
+  # Explicit status check: set -e is ignored when this function runs under `if`.
+  if ! (cd "$build_dir/paru" && makepkg -si --needed --noconfirm); then
+    err "paru makepkg failed."
+    return 1
+  fi
 
   if ! command -v paru >/dev/null 2>&1; then
     err "paru install finished but 'paru' is not on PATH."
