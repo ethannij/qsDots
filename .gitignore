@@ -1,8 +1,6 @@
-# Local hyprland configs
-config/hypr/custom/
-
-# my zshrc
-home/.zshrc
+# Local hyprland configs (keep README tracked)
+config/hypr/custom/*
+!config/hypr/custom/README.md
 
 # QML language server
 .qmlls.ini

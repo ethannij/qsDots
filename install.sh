@@ -29,8 +29,8 @@ OFFICIAL_PKGS=(
   ttf-googlesanscode-nerd
   papirus-icon-theme
   gtk3 dconf gsettings-desktop-schemas
-  qt6-wayland qt6-imageformats qt6-declarative
-  kitty nautilus
+  qt6-wayland qt6-imageformats qt6-declarative qt6-5compat
+  kitty nautilus zsh eza python
 )
 
 AUR_PKGS=(
@@ -428,6 +428,47 @@ maybe_enable_services() {
   fi
 }
 
+# True if a known display manager package is installed or display-manager.service is linked.
+has_display_manager() {
+  local pkg
+  if [[ -L /etc/systemd/system/display-manager.service ]]; then
+    return 0
+  fi
+  for pkg in sddm gdm gdm3 lightdm ly greetd lxdm xdm; do
+    if pkg_installed "$pkg"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+maybe_install_sddm() {
+  if has_display_manager; then
+    ok "A display manager is already present."
+    return 0
+  fi
+
+  info "No display manager detected (needed to pick a Hyprland session at login)."
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to install and enable sddm."
+    return 0
+  fi
+
+  if ! ask "Install sddm and enable it as the display manager?"; then
+    warn "Skipping sddm. You can start Hyprland from a TTY with Hyprland, or install a DM later."
+    return 1
+  fi
+
+  sudo pacman -S --needed --noconfirm sddm
+  if ask "Enable and start sddm now (systemctl enable --now sddm)?"; then
+    sudo systemctl enable --now sddm.service
+    ok "sddm enabled."
+  else
+    warn "sddm installed but not enabled. Run: sudo systemctl enable --now sddm"
+  fi
+}
+
 # ---------------------------------------------------------------------------
 # Stow conflict detection / backup
 # ---------------------------------------------------------------------------
@@ -578,6 +619,186 @@ handle_stow() {
 }
 
 # ---------------------------------------------------------------------------
+# hypr/custom — per-machine overrides (next to hyprland/)
+# ---------------------------------------------------------------------------
+ensure_hypr_custom() {
+  local custom_dir="$HOME/.config/hypr/custom"
+  local readme_src="$REPO_ROOT/config/hypr/custom/README.md"
+  local readme_dst="$custom_dir/README.md"
+
+  if [[ -d "$custom_dir" ]]; then
+    ok "hypr/custom already exists at ${custom_dir}"
+    return 0
+  fi
+
+  info "Hyprland loads optional overrides from ~/.config/hypr/custom/ (after hyprland/)."
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to create ${custom_dir}"
+    return 0
+  fi
+  if ! ask "Create empty ~/.config/hypr/custom for machine-specific overrides?"; then
+    warn "Skipped hypr/custom creation."
+    return 1
+  fi
+  mkdir -p "$custom_dir"
+  if [[ -f "$readme_src" && ! -f "$readme_dst" ]]; then
+    cp "$readme_src" "$readme_dst"
+  fi
+  ok "Created ${custom_dir}"
+}
+
+# ---------------------------------------------------------------------------
+# Oh My Zsh + powerlevel10k + zsh-autosuggestions
+# ---------------------------------------------------------------------------
+ensure_zsh_stack() {
+  local omz="$HOME/.oh-my-zsh"
+  local p10k_dir="$omz/custom/themes/powerlevel10k"
+  local autosuggest_dir="$omz/custom/plugins/zsh-autosuggestions"
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ensure Oh My Zsh, powerlevel10k, and zsh-autosuggestions."
+    return 0
+  fi
+
+  if [[ ! -f "$omz/oh-my-zsh.sh" ]]; then
+    info "Oh My Zsh is required for the shipped ~/.zshrc."
+    if ! ask "Clone Oh My Zsh into ~/.oh-my-zsh?"; then
+      warn "Skipped Oh My Zsh. Shell theme will not work until it is installed."
+      return 1
+    fi
+    if ! command -v git >/dev/null 2>&1; then
+      err "git is required to clone Oh My Zsh."
+      return 1
+    fi
+    git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$omz"
+    ok "Cloned Oh My Zsh."
+  else
+    ok "Oh My Zsh already present."
+  fi
+
+  mkdir -p "$omz/custom/themes" "$omz/custom/plugins"
+
+  if [[ ! -f "$p10k_dir/powerlevel10k.zsh-theme" ]]; then
+    info "Powerlevel10k theme missing under Oh My Zsh custom themes."
+    if ask "Clone powerlevel10k into ~/.oh-my-zsh/custom/themes/?"; then
+      rm -rf "$p10k_dir"
+      git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$p10k_dir"
+      ok "Installed powerlevel10k."
+    else
+      warn "Skipped powerlevel10k."
+    fi
+  else
+    ok "powerlevel10k already present."
+  fi
+
+  if [[ ! -f "$autosuggest_dir/zsh-autosuggestions.plugin.zsh" ]]; then
+    info "zsh-autosuggestions plugin missing."
+    if ask "Clone zsh-autosuggestions into ~/.oh-my-zsh/custom/plugins/?"; then
+      rm -rf "$autosuggest_dir"
+      git clone --depth=1 https://github.com/zsh-users/zsh-autosuggestions.git "$autosuggest_dir"
+      ok "Installed zsh-autosuggestions."
+    else
+      warn "Skipped zsh-autosuggestions."
+    fi
+  else
+    ok "zsh-autosuggestions already present."
+  fi
+
+  if command -v zsh >/dev/null 2>&1; then
+    local current_shell
+    current_shell="$(getent passwd "$USER" | awk -F: '{print $NF}')"
+    if [[ "$current_shell" != "$(command -v zsh)" && "$current_shell" != */zsh ]]; then
+      if ask "Change your login shell to zsh?"; then
+        chsh -s "$(command -v zsh)"
+        ok "Login shell set to zsh (takes effect on next login)."
+      fi
+    fi
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# MatugenFox (native host + Floorp extension policy)
+# ---------------------------------------------------------------------------
+setup_matugenfox() {
+  local dest="$HOME/.local/share/qsDots/MatugenFox"
+  local policy_dir="/etc/floorp/policies"
+  local policy_file="$policy_dir/policies.json"
+  local ext_id="matugenfox@ubaid.com"
+  local ext_url="https://addons.mozilla.org/firefox/downloads/latest/matugenfox/latest.xpi"
+
+  info "MatugenFox themes Floorp/Firefox from matugen + dusky_sites."
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to install MatugenFox native host and Floorp extension policy."
+    return 0
+  fi
+
+  if ! ask "Set up MatugenFox (native host + Floorp extension policy)?"; then
+    warn "Skipped MatugenFox. Install later from https://github.com/Ubaidullah-Web-Dev/MatugenFox"
+    return 1
+  fi
+
+  if ! command -v git >/dev/null 2>&1; then
+    err "git is required for MatugenFox setup."
+    return 1
+  fi
+  if ! command -v python3 >/dev/null 2>&1; then
+    err "python3 is required for the MatugenFox native host."
+    return 1
+  fi
+
+  if [[ ! -d "$dest/.git" ]]; then
+    mkdir -p "$(dirname "$dest")"
+    git clone --depth=1 https://github.com/Ubaidullah-Web-Dev/MatugenFox.git "$dest"
+  else
+    info "MatugenFox already cloned at ${dest}"
+  fi
+
+  # Ensure Floorp/Firefox native-messaging dirs exist so setup.sh finds them.
+  mkdir -p "$HOME/.floorp/native-messaging-hosts" \
+           "$HOME/.mozilla/native-messaging-hosts"
+
+  if [[ -x "$dest/setup.sh" ]] || [[ -f "$dest/setup.sh" ]]; then
+    info "Running MatugenFox setup.sh…"
+    bash "$dest/setup.sh" || {
+      err "MatugenFox setup.sh failed."
+      return 1
+    }
+  fi
+
+  # Prefer stowed qsDots matugenfox config if present.
+  if [[ -f "$HOME/.config/matugenfox/config.json" ]]; then
+    ok "Using ~/.config/matugenfox/config.json from dots."
+  fi
+
+  info "Floorp can force-install the MatugenFox add-on via enterprise policy."
+  if ask "Write MatugenFox into ${policy_file} (sudo)?"; then
+    sudo mkdir -p "$policy_dir"
+    if [[ -f "$policy_file" ]]; then
+      sudo cp "$policy_file" "${policy_file}.bak.$(date +%Y%m%d-%H%M%S)"
+    fi
+    # Merge-ish: write a minimal policies file that force-installs the extension.
+    # Preserve DisableAppUpdate if the vendor file had it by including it here.
+    sudo tee "$policy_file" >/dev/null <<EOF
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "ExtensionSettings": {
+      "${ext_id}": {
+        "installation_mode": "force_installed",
+        "install_url": "${ext_url}"
+      }
+    }
+  }
+}
+EOF
+    ok "Wrote Floorp policy for MatugenFox. Restart Floorp to install the extension."
+  else
+    warn "Skipped Floorp policy. Install manually: https://addons.mozilla.org/firefox/addon/matugenfox/"
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # Sample wallpaper -> ~/Pictures/wallpapers
 # ---------------------------------------------------------------------------
 seed_sample_wallpaper() {
@@ -723,6 +944,10 @@ ${C_BOLD}Next steps${C_RESET}
   • On Hyprland start, autostart launches: awww-daemon, qs (quickshell), hypridle, hyprsunset.
   • Sample wallpaper lives in ~/Pictures/wallpapers; matugen seeds colors from it
     at install. Change wallpapers later in the shell to regenerate.
+  • Shell: Oh My Zsh + powerlevel10k (~/.zshrc, ~/.p10k.zsh). Put machine-specific
+    Hyprland overrides in ~/.config/hypr/custom/.
+  • MatugenFox: native host under ~/.local/share/qsDots/MatugenFox; Floorp policy
+    can force-install the add-on — restart Floorp once after install.
   • Optional packages you may want later: ${OPTIONAL_NOTE}
 EOF
   if [[ -n "$BACKUP_ROOT" ]]; then
@@ -745,12 +970,16 @@ main() {
   if (( ! STOW_ONLY )); then
     install_packages
     maybe_enable_services
+    maybe_install_sddm || true
   else
     info "Skipping package and service steps (--stow-only)."
   fi
 
   install_moga_cursors || true
   handle_stow || true
+  ensure_hypr_custom || true
+  ensure_zsh_stack || true
+  setup_matugenfox || true
   seed_sample_wallpaper || true
   bootstrap_matugen_colors || true
   print_notes

@@ -1,0 +1,3 @@
+# Oh My Zsh is installed by install.sh (git clone), not stowed.
+# The working tree may contain a local/.broken submodule checkout.
+.oh-my-zsh

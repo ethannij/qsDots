@@ -9,9 +9,14 @@ pipewire pipewire-pulse wireplumber networkmanager bluez bluez-utils upower
 imagemagick inotify-tools curl brightnessctl playerctl cava
 ttf-google-sans ttf-googlesanscode-nerd
 adw-gtk-theme papirus-icon-theme papirus-folders
-gtk3 dconf gsettings-desktop-schemas qt6-wayland qt6-imageformats qt6-declarative`
+gtk3 dconf gsettings-desktop-schemas
+qt6-wayland qt6-imageformats qt6-declarative qt6-5compat
+zsh eza python`
 
-Default apps: `floorp-bin kitty nautilus wlogout`
+Default apps: `floorp-bin kitty nautilus wlogout`  
+Display manager: `sddm` (offered by installer if none is present)  
+Shell: Oh My Zsh + powerlevel10k + zsh-autosuggestions (cloned by installer)  
+Browser theming: MatugenFox native host + Floorp extension policy (optional prompt)
 Cursors: `Moga-White` (vendored in `assets/Moga-White.zip`, installed by `./install.sh`)
 
 Optional / themed by matugen: `neovim btop rofi vesktop Steam Heroic GTK Kitty Discord OBS etc`
