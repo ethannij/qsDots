@@ -22,10 +22,11 @@ Supports WLED + HyperHDR ambient lights
 Designed on a 32:9 ultrawide OLED
 
 ### Install
-`./install.sh` — guided install (packages, Moga-White cursors, conflict backup, stow).  
+`./install.sh` — guided install (packages, Moga-White cursors, conflict backup, stow, first-run matugen colors).  
 `./install.sh --stow-only` — skip packages/services.  
 `./install.sh --dry-run` — report only.  
-Confirm before any filesystem changes. Stow will not overwrite existing files; conflicts can be moved to `~/.qsDots-backup/`.
+Confirm before any filesystem changes. Stow will not overwrite existing files; conflicts can be moved to `~/.qsDots-backup/`.  
+Copies `sample_wallpaper.png` into `~/Pictures/wallpapers` and generates color files (`hypr/colors.*`, quickshell `colors.json`, etc.) via matugen on first install.
 
 
 ### Features

@@ -87,9 +87,12 @@ Singleton {
         command: ["sh", "-c",
             "defaults=\"" + root.defaultsPath + "\"; " +
             "states=\"" + root.path + "\"; " +
+            "wall=\"$HOME/Pictures/wallpapers\"; " +
             "mkdir -p \"$(dirname \"$states\")\"; " +
-            "if [ -f \"$defaults\" ]; then cp -f \"$defaults\" \"$states\"; " +
-            "else printf '{}\\n' > \"$states\"; fi"
+            "if [ -f \"$defaults\" ]; then " +
+            "  sed -e \"s|\\\"wallpaperDirectory\\\": \\\"[^\\\"]*\\\"|\\\"wallpaperDirectory\\\": \\\"${wall}\\\"|\" " +
+            "    \"$defaults\" > \"$states\"; " +
+            "else printf '{\\n    \"wallpaperDirectory\": \"%s\"\\n}\\n' \"$wall\" > \"$states\"; fi"
         ]
         onExited: file.reload()
     }
@@ -157,7 +160,7 @@ Singleton {
             property bool twentyFourHourClock: false
             property int workspaceCount: 5
             property int wallpaperCycleSeconds: 0
-            property string wallpaperDirectory: "/home/ethannij/Pictures/wallpapers"
+            property string wallpaperDirectory: Quickshell.env("HOME") + "/Pictures/wallpapers"
             property string colorScheme: "dark"
             property bool gamemode: false
             property bool doNotDisturb: false

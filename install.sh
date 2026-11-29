@@ -578,6 +578,140 @@ handle_stow() {
 }
 
 # ---------------------------------------------------------------------------
+# Sample wallpaper -> ~/Pictures/wallpapers
+# ---------------------------------------------------------------------------
+seed_sample_wallpaper() {
+  local src="$REPO_ROOT/sample_wallpaper.png"
+  local wall_dir="$HOME/Pictures/wallpapers"
+  local dest="$wall_dir/sample_wallpaper.png"
+  local defaults="$HOME/.local/state/quickshell/defaults.json"
+  local states="$HOME/.local/state/quickshell/states.json"
+
+  if [[ ! -f "$src" ]]; then
+    warn "Missing sample wallpaper: $src"
+    return 1
+  fi
+
+  if [[ -f "$dest" ]]; then
+    ok "Sample wallpaper already at ${dest}"
+  else
+    info "Sample wallpaper: ${src}"
+    info "Install target: ${dest}"
+    if (( DRY_RUN )); then
+      warn "[dry-run] Would ask to copy sample wallpaper into ${wall_dir}"
+    elif ask "Create ~/Pictures/wallpapers and copy sample_wallpaper.png?"; then
+      mkdir -p "$wall_dir"
+      cp -n "$src" "$dest"
+      ok "Copied sample wallpaper -> ${dest}"
+    else
+      warn "Skipped sample wallpaper copy."
+      return 1
+    fi
+  fi
+
+  # Point quickshell at this directory (states.json is runtime; don't dirty defaults in git).
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would set wallpaperDirectory to ${wall_dir} in states.json if needed"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$states")"
+  if [[ ! -f "$states" ]]; then
+    if [[ -f "$defaults" ]]; then
+      # Expand ~/Pictures/... or any prior absolute path to this user's wall_dir.
+      sed -e "s|\"wallpaperDirectory\": \"[^\"]*\"|\"wallpaperDirectory\": \"${wall_dir}\"|" \
+        "$defaults" >"$states"
+    else
+      printf '{\n    "wallpaperDirectory": "%s"\n}\n' "$wall_dir" >"$states"
+    fi
+    ok "Seeded ${states} with wallpaperDirectory=${wall_dir}"
+  fi
+
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# First-run matugen colors (hyprland/quickshell require generated files)
+# ---------------------------------------------------------------------------
+bootstrap_matugen_colors() {
+  local config="$HOME/.config/matugen/config.toml"
+  local wallpaper="$HOME/Pictures/wallpapers/sample_wallpaper.png"
+  local critical=(
+    "$HOME/.config/hypr/colors.lua"
+    "$HOME/.config/hypr/colors.conf"
+    "$HOME/.local/state/quickshell/generated/colors.json"
+  )
+  local missing=()
+  local f
+
+  for f in "${critical[@]}"; do
+    [[ -f "$f" ]] || missing+=("$f")
+  done
+
+  if ((${#missing[@]} == 0)); then
+    ok "Matugen color files already present."
+    return 0
+  fi
+
+  info "Missing generated color files (${#missing[@]}):"
+  printf '  %s\n' "${missing[@]}"
+  warn "Hyprland and quickshell need these before first launch."
+
+  if [[ ! -f "$config" ]]; then
+    err "matugen config not found at $config (did stow run?)."
+    return 1
+  fi
+  if [[ ! -f "$wallpaper" ]]; then
+    err "Seed wallpaper not found at $wallpaper (run wallpaper seed step first)."
+    return 1
+  fi
+  if ! command -v matugen >/dev/null 2>&1; then
+    err "matugen is not installed. Install it, then re-run to generate colors."
+    return 1
+  fi
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would ask to generate colors from $wallpaper"
+    return 0
+  fi
+
+  if ! ask "Generate initial matugen colors from sample_wallpaper.png (dark scheme)?"; then
+    warn "Skipped color generation. Launching Hyprland/quickshell will likely fail until you run matugen."
+    return 1
+  fi
+
+  mkdir -p "$HOME/.local/state/quickshell/generated" \
+           "$HOME/.cache/matugen" \
+           "$HOME/.config/kitty/themes"
+
+  info "Running matugen (post-hooks for missing apps may warn; continuing)…"
+  # Match Wallpapers.qml dark-scheme invocation. --continue-on-error lets
+  # optional post_hooks (steam, kitty reload, awww, …) fail on a fresh box.
+  if ! matugen \
+      --config "$config" \
+      --source-color-index 0 \
+      --continue-on-error \
+      --mode dark \
+      image "$wallpaper"
+  then
+    err "matugen exited with an error."
+    return 1
+  fi
+
+  missing=()
+  for f in "${critical[@]}"; do
+    [[ -f "$f" ]] || missing+=("$f")
+  done
+  if ((${#missing[@]} > 0)); then
+    err "Still missing after matugen:"
+    printf '  %s\n' "${missing[@]}" >&2
+    return 1
+  fi
+
+  ok "Generated matugen colors for Hyprland, hyprlock, and quickshell."
+}
+
+# ---------------------------------------------------------------------------
 # Post-install notes
 # ---------------------------------------------------------------------------
 print_notes() {
@@ -587,6 +721,8 @@ ${C_BOLD}Next steps${C_RESET}
   • qsDots runs as a ${C_BOLD}Hyprland${C_RESET} session. Log out and choose Hyprland
     at your display manager (Plasma/GNOME/etc. stay installed).
   • On Hyprland start, autostart launches: awww-daemon, qs (quickshell), hypridle, hyprsunset.
+  • Sample wallpaper lives in ~/Pictures/wallpapers; matugen seeds colors from it
+    at install. Change wallpapers later in the shell to regenerate.
   • Optional packages you may want later: ${OPTIONAL_NOTE}
 EOF
   if [[ -n "$BACKUP_ROOT" ]]; then
@@ -615,6 +751,8 @@ main() {
 
   install_moga_cursors || true
   handle_stow || true
+  seed_sample_wallpaper || true
+  bootstrap_matugen_colors || true
   print_notes
 }
 

@@ -2,7 +2,7 @@
     "twentyFourHourClock": false,
     "workspaceCount": 5,
     "wallpaperCycleSeconds": 0,
-    "wallpaperDirectory": "/home/ethannij/Pictures/wallpapers",
+    "wallpaperDirectory": "~/Pictures/wallpapers",
     "colorScheme": "dark",
     "gamemode": false,
     "doNotDisturb": false,
