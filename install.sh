@@ -37,6 +37,7 @@ AUR_PKGS=(
   awww
   matugen
   ttf-google-sans
+  ttf-google-sans-code-vf
   adw-gtk-theme
   papirus-folders
   floorp-bin
