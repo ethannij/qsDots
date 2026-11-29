@@ -20,6 +20,7 @@ STOW_ONLY=0
 # ---------------------------------------------------------------------------
 OFFICIAL_PKGS=(
   hyprland hypridle hyprlock hyprsunset
+  quickshell
   xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
   stow
   pipewire pipewire-pulse wireplumber
@@ -33,7 +34,6 @@ OFFICIAL_PKGS=(
 )
 
 AUR_PKGS=(
-  quickshell-git
   awww
   matugen
   ttf-google-sans

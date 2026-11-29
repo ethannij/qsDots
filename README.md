@@ -3,7 +3,7 @@ Made for Arch, should be agnostic though.
 
 ### Dependencies
 Required:
-`hyprland quickshell-git hypridle hyprlock hyprsunset awww matugen
+`hyprland quickshell hypridle hyprlock hyprsunset awww matugen
 xdg-desktop-portal-hyprland xdg-desktop-portal-gtk stow
 pipewire pipewire-pulse wireplumber networkmanager bluez bluez-utils upower
 imagemagick inotify-tools curl brightnessctl playerctl cava
