@@ -1153,6 +1153,9 @@ install_kde_shortcuts() {
   mkdir -p "$apps"
 
   # id|name|keys|command
+  # These match the Hyprland shell chords. Plasma already binds most of them,
+  # and KGlobalAccel keeps the existing owner, so kde-claim-shortcuts.py clears
+  # the Plasma action before registering ours.
   local -a binds=(
     "qsdots-lock|qsDots Lock|Meta+L|qs ipc call lockscreenIpc lock"
     "qsdots-bar|qsDots Toggle Bar|Meta+J|qs ipc call ipcBar toggleBar"
@@ -1162,6 +1165,11 @@ install_kde_shortcuts() {
     "qsdots-wallpaper|qsDots Wallpapers|Meta+F1|qs ipc call wallpaperSwitcher toggleVisible"
     "qsdots-reload|qsDots Reload|Meta+Shift+R|/usr/bin/bash ${HOME}/.config/quickshell/reload.sh"
   )
+  local claim="$HOME/.config/hypr/scripts/kde-claim-shortcuts.py"
+  local have_claim=0
+  if [[ -f "$claim" ]] && command -v python3 >/dev/null 2>&1; then
+    have_claim=1
+  fi
 
   for spec in "${binds[@]}"; do
     IFS='|' read -r id name keys exec_line <<<"$spec"
@@ -1174,21 +1182,25 @@ Exec=${exec_line}
 NoDisplay=true
 X-KDE-Shortcuts=${keys}
 EOF
-    kwriteconfig6 --file kglobalshortcutsrc \
-      --group services --group "${id}.desktop" \
-      --key _launch "${keys},${keys},${name}"
-    kwriteconfig6 --file kglobalshortcutsrc \
-      --group services --group "${id}.desktop" \
-      --key _k_friendly_name "${name}"
+    if (( ! have_claim )); then
+      kwriteconfig6 --file kglobalshortcutsrc \
+        --group services --group "${id}.desktop" \
+        --key _launch "${keys},${keys},${name}"
+      kwriteconfig6 --file kglobalshortcutsrc \
+        --group services --group "${id}.desktop" \
+        --key _k_friendly_name "${name}"
+    fi
   done
 
   if command -v kbuildsycoca6 >/dev/null 2>&1; then
     kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
   fi
-  if command -v qdbus6 >/dev/null 2>&1; then
-    qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.doRegister >/dev/null 2>&1 || true
+  if (( have_claim )); then
+    python3 "$claim" "${binds[@]}"
+  else
+    warn "Shortcut claimer missing; Plasma will keep its own Meta chords. Log out once."
   fi
-  ok "Registered KDE shortcuts for the shell. Log out once if a chord does not fire yet."
+  ok "Registered KDE shortcuts for the shell."
 }
 
 # ---------------------------------------------------------------------------
@@ -1202,9 +1214,11 @@ ${C_BOLD}Next steps${C_RESET}
     at your display manager (Plasma/GNOME/etc. stay installed).
   • On Hyprland start, autostart launches: awww-daemon, qs (quickshell), hypridle, hyprsunset.
   • On KDE, a regular file at ~/.config/autostart/qsDots.desktop starts the shell.
-    Log out and back in after install. Shell shortcuts are registered with KDE
-    (Meta+L lock, Meta+J bar, Meta+G gamebar, Meta+Space agent, Meta+A launcher,
-    Meta+F1 wallpapers, Meta+Shift+R reload). Super itself stays Plasma's menu.
+    Log out and back in after install. The same Meta chords as Hyprland are taken
+    from Plasma, because KDE keeps the existing owner otherwise: Meta+L lock,
+    Meta+J bar, Meta+G gamebar, Meta+Space agent, Meta+A launcher, Meta+F1
+    wallpapers, Meta+Shift+R reload. KRunner stays on Alt+Space, and Plasma's
+    lock screen stays on Ctrl+Alt+L. Super itself stays Plasma's menu.
   • Sample wallpaper lives in ~/Pictures/wallpapers; matugen seeds colors from it
     at install. Change wallpapers later in the shell to regenerate.
   • Shell: Oh My Zsh + powerlevel10k (~/.zshrc, ~/.p10k.zsh). Put machine-specific
