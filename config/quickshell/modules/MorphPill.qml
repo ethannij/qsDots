@@ -402,8 +402,6 @@ Item {
         opacity: morphPill.restOpacity
         visible: true
         anchors.horizontalCenter: parent.horizontalCenter
-        // Keep 0 so the battery divider→clock gap matches clock→status divider
-        // (both are just Clock's padH). Explicit spacers handle other gaps.
         spacing: 0
         layer.enabled: restContent.opacity > 0 && restContent.opacity < 1
 

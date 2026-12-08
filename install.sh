@@ -54,6 +54,17 @@ declare -A STOW_TARGETS=(
   [home]="$HOME"
 )
 
+# GNU Stow 2.4+ aborts the whole package when a source is an absolute symlink.
+# config/gtk-4.0/{assets,gtk.css,gtk-dark.css} point at the installed adw-gtk3
+# theme so libadwaita follows them. A folded ~/.config/gtk-4.0 (one symlink
+# back into this repo) still exposes those links. Plasma creates a real
+# gtk-4.0 directory, Stow descends into it, and the absolute links abort the
+# stow. Skip them here and point them at the theme afterwards.
+GTK4_THEME_NAME="adw-gtk3-dark"
+GTK4_THEME_DIR="/usr/share/themes/${GTK4_THEME_NAME}/gtk-4.0"
+GTK4_THEME_LINKS=(assets gtk.css gtk-dark.css)
+STOW_CONFIG_IGNORE='^gtk-4\.0/(assets|gtk\.css|gtk-dark\.css)$'
+
 BACKUP_ROOT=""
 CONFLICTS=()
 
@@ -474,13 +485,57 @@ maybe_install_sddm() {
 # Stow conflict detection / backup
 # ---------------------------------------------------------------------------
 # Resolve whether a destination path conflicts with a planned stow.
-# Conflict = path exists AND is not already a symlink into this repo.
+# Conflict = path exists AND is not already owned by this repo.
+# Owned means the path itself is a symlink into the repo, or it lives under
+# a folded directory symlink (for example ~/.config/hypr -> repo/config/hypr).
 is_repo_symlink() {
   local dest="$1"
   [[ -L "$dest" ]] || return 1
   local resolved
   resolved="$(readlink -f "$dest" 2>/dev/null || true)"
   [[ -n "$resolved" && "$resolved" == "$REPO_ROOT"/* ]]
+}
+
+path_owned_by_repo() {
+  local dest="$1"
+  if is_repo_symlink "$dest"; then
+    return 0
+  fi
+
+  local dir resolved
+  dir="$(dirname "$dest")"
+  while [[ "$dir" == "$HOME"/* ]]; do
+    if [[ -L "$dir" ]]; then
+      resolved="$(readlink -f "$dir" 2>/dev/null || true)"
+      if [[ -n "$resolved" && "$resolved" == "$REPO_ROOT"/* ]]; then
+        return 0
+      fi
+      return 1
+    fi
+    dir="$(dirname "$dir")"
+  done
+  return 1
+}
+
+is_gtk4_theme_relpath() {
+  local rel="$1"
+  local name
+  for name in "${GTK4_THEME_LINKS[@]}"; do
+    [[ "$rel" == "gtk-4.0/$name" ]] && return 0
+  done
+  return 1
+}
+
+# True when dest is already the adw-gtk3 link the installer would create.
+is_gtk4_theme_link() {
+  local dest="$1"
+  local name target
+  [[ -L "$dest" ]] || return 1
+  target="$(readlink "$dest")"
+  for name in "${GTK4_THEME_LINKS[@]}"; do
+    [[ "$target" == "$GTK4_THEME_DIR/$name" ]] && return 0
+  done
+  return 1
 }
 
 scan_package_conflicts() {
@@ -492,7 +547,12 @@ scan_package_conflicts() {
   while IFS= read -r -d '' rel; do
     dest="${target}/${rel}"
     if [[ -e "$dest" || -L "$dest" ]]; then
-      if is_repo_symlink "$dest"; then
+      if path_owned_by_repo "$dest"; then
+        continue
+      fi
+      # These are not stowed (absolute symlinks). An existing adw-gtk3 link
+      # is the installer's own work; anything else still has to move aside.
+      if [[ "$pkg" == config ]] && is_gtk4_theme_relpath "$rel" && is_gtk4_theme_link "$dest"; then
         continue
       fi
       # Directory that only exists as a container is fine for stow if empty of
@@ -515,7 +575,11 @@ print_stow_plan() {
   local pkg
   info "Planned stow operations:"
   for pkg in "${STOW_PACKAGES[@]}"; do
-    printf '  stow -v -t %s %s\n' "${STOW_TARGETS[$pkg]}" "$pkg"
+    if [[ "$pkg" == config ]]; then
+      printf "  stow -v --ignore='%s' -t %s %s\n" "$STOW_CONFIG_IGNORE" "${STOW_TARGETS[$pkg]}" "$pkg"
+    else
+      printf '  stow -v -t %s %s\n' "${STOW_TARGETS[$pkg]}" "$pkg"
+    fi
   done
   printf '%s\n' "${C_DIM}  (from ${REPO_ROOT})${C_RESET}"
 }
@@ -576,16 +640,104 @@ run_stow() {
   ensure_stow_parents
 
   for pkg in "${STOW_PACKAGES[@]}"; do
+    local -a cmd=(stow -v -t "${STOW_TARGETS[$pkg]}")
+    if [[ "$pkg" == config ]]; then
+      cmd+=(--ignore="$STOW_CONFIG_IGNORE")
+    fi
+    cmd+=("$pkg")
+
     info "Stowing ${pkg} -> ${STOW_TARGETS[$pkg]}"
     if (( DRY_RUN )); then
-      warn "[dry-run] stow -v -t ${STOW_TARGETS[$pkg]} ${pkg}"
+      warn "[dry-run] ${cmd[*]}"
       continue
     fi
-    if ! stow -v -t "${STOW_TARGETS[$pkg]}" "$pkg"; then
+    if ! "${cmd[@]}"; then
       die "stow failed for package '${pkg}'. Prior files (if backed up) are in ${BACKUP_ROOT:-<none>}."
     fi
   done
   ok "Stow finished."
+}
+
+# libadwaita reads ~/.config/gtk-4.0/{gtk.css,gtk-dark.css,assets}. Stow can
+# only carry those when gtk-4.0 is one folded symlink into the repo. When the
+# directory already exists, create the theme links here.
+link_gtk4_theme() {
+  local dest_dir="$HOME/.config/gtk-4.0"
+  local name src dest resolved
+  local linked=0
+  local blocked=0
+
+  if [[ -L "$dest_dir" ]]; then
+    resolved="$(readlink -f "$dest_dir" 2>/dev/null || true)"
+    if [[ "$resolved" == "$REPO_ROOT/config/gtk-4.0" ]]; then
+      if (( DRY_RUN )); then
+        warn "[dry-run] ~/.config/gtk-4.0 folds into the repo; adw-gtk3 links already apply."
+      else
+        ok "GTK 4 config folds into the repo; adw-gtk3 theme links already apply."
+      fi
+      return 0
+    fi
+    warn "$dest_dir is a symlink (${resolved:-unknown}); not writing GTK 4 theme links through it."
+    return 0
+  fi
+
+  if [[ ! -d "$GTK4_THEME_DIR" ]]; then
+    warn "adw-gtk3 GTK 4 theme not found at $GTK4_THEME_DIR"
+    warn "Install adw-gtk-theme, then re-run ./install.sh --stow-only to link it."
+    return 0
+  fi
+
+  if [[ ! -d "$dest_dir" ]]; then
+    warn "$dest_dir does not exist yet; skipping GTK 4 theme links."
+    return 0
+  fi
+
+  for name in "${GTK4_THEME_LINKS[@]}"; do
+    src="$GTK4_THEME_DIR/$name"
+    dest="$dest_dir/$name"
+    if [[ ! -e "$src" && ! -L "$src" ]]; then
+      warn "Missing theme file: $src"
+      blocked=1
+      continue
+    fi
+    if [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
+      continue
+    fi
+    if [[ -e "$dest" || -L "$dest" ]]; then
+      if (( DRY_RUN )); then
+        local conflict
+        for conflict in "${CONFLICTS[@]}"; do
+          if [[ "$conflict" == "$dest" ]]; then
+            warn "[dry-run] Would link $dest -> $src after the conflict backup"
+            continue 2
+          fi
+        done
+      fi
+      warn "Leaving $dest in place; it is not the ${GTK4_THEME_NAME} link."
+      blocked=1
+      continue
+    fi
+    if (( DRY_RUN )); then
+      warn "[dry-run] Would link $dest -> $src"
+      continue
+    fi
+    ln -s "$src" "$dest"
+    info "Linked $dest -> $src"
+    linked=1
+  done
+
+  if (( DRY_RUN || blocked )); then
+    if (( blocked )); then
+      warn "GTK 4 theme links are incomplete."
+    fi
+    return 0
+  fi
+
+  if (( linked )); then
+    ok "GTK 4 libadwaita files linked to ${GTK4_THEME_NAME}."
+  else
+    ok "GTK 4 libadwaita theme links already point at ${GTK4_THEME_NAME}."
+  fi
 }
 
 handle_stow() {
@@ -597,6 +749,7 @@ handle_stow() {
     if (( DRY_RUN )); then
       warn "[dry-run] Would ask to back up conflicts, then ask to stow."
       print_stow_plan
+      link_gtk4_theme
       return 0
     fi
     if ! ask "Move conflicting paths to ~/.qsDots-backup/<timestamp>/ so stow can proceed?"; then
@@ -608,6 +761,7 @@ handle_stow() {
 
   if (( DRY_RUN )); then
     warn "[dry-run] Would ask for final stow confirmation."
+    link_gtk4_theme
     return 0
   fi
 
@@ -617,6 +771,7 @@ handle_stow() {
   fi
 
   run_stow
+  link_gtk4_theme
 }
 
 # ---------------------------------------------------------------------------
