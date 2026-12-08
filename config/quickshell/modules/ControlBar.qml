@@ -24,7 +24,11 @@ Variants {
         property alias barVisible: bar.visible
 
         exclusionMode: ExclusionMode.Normal
-        exclusiveZone: morphPill.restHeight + (States.useNotch ? 0 : Config.barMarginV)
+        // restHeight is only the clock text. The drawn pill is restH, and it
+        // sits barMarginV below the top edge unless it is notched flush.
+        // The zone has to reach that bottom edge or maximized windows slide
+        // under the pill. Hyprland's outer gaps were hiding the shortfall.
+        exclusiveZone: Math.ceil(morphPill.restH + (States.useNotch ? 0 : Config.barMarginV))
         color: "transparent"
         implicitHeight: modelData.height
 

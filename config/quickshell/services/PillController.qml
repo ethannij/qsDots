@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.services
 
 // Controller api for entire pill
@@ -280,6 +281,14 @@ Singleton {
             closeLauncher();
         } else {
             showLauncher();
+        }
+    }
+
+    // Hyprland opens this from a Super tap. KDE calls it with qs ipc.
+    IpcHandler {
+        target: "launcherIpc"
+        function toggleLauncher(): void {
+            handler.toggleLauncher();
         }
     }
 

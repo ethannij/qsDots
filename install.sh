@@ -1089,6 +1089,109 @@ bootstrap_matugen_colors() {
 }
 
 # ---------------------------------------------------------------------------
+# KDE autostart and shortcuts
+# systemd-xdg-autostart-generator ignores symlinks ("not a regular file"),
+# so the desktop entry cannot be stowed. Hyprland never launches it.
+# ---------------------------------------------------------------------------
+kde_session() {
+  case ":${XDG_CURRENT_DESKTOP:-}:${XDG_SESSION_DESKTOP:-}:" in
+    *KDE*|*kde*|*plasma*|*PLASMA*) return 0 ;;
+  esac
+  return 1
+}
+
+install_kde_autostart() {
+  local dir="$HOME/.config/autostart"
+  local desktop="$dir/qsDots.desktop"
+  local script="$HOME/.config/hypr/scripts/kde-session.sh"
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would write a regular file at ${desktop}"
+    return 0
+  fi
+
+  if [[ ! -f "$script" ]]; then
+    warn "KDE session script missing at ${script}. Stow config first."
+    return 1
+  fi
+
+  mkdir -p "$dir"
+  # Remove the stowed symlink. A regular file is what systemd will launch.
+  rm -f "$desktop" "$dir/qsDots-kde.sh"
+
+  cat > "$desktop" << EOF
+[Desktop Entry]
+Type=Application
+Name=qsDots
+Comment=Start quickshell and restore the awww wallpaper under KDE
+Exec=/usr/bin/bash ${script}
+OnlyShowIn=KDE;plasma;
+StartupNotify=false
+Terminal=false
+EOF
+  ok "Wrote ${desktop} (regular file, not a stow symlink)."
+}
+
+install_kde_shortcuts() {
+  local apps="$HOME/.local/share/applications"
+  local id name keys exec_line file
+
+  if ! kde_session; then
+    info "Not a KDE session; leaving KDE shortcuts unchanged."
+    return 0
+  fi
+  if ! command -v kwriteconfig6 >/dev/null 2>&1; then
+    warn "kwriteconfig6 not found; cannot register KDE shortcuts."
+    return 1
+  fi
+
+  if (( DRY_RUN )); then
+    warn "[dry-run] Would register qs ipc shortcuts with KGlobalAccel"
+    return 0
+  fi
+
+  mkdir -p "$apps"
+
+  # id|name|keys|command
+  local -a binds=(
+    "qsdots-lock|qsDots Lock|Meta+L|qs ipc call lockscreenIpc lock"
+    "qsdots-bar|qsDots Toggle Bar|Meta+J|qs ipc call ipcBar toggleBar"
+    "qsdots-gamebar|qsDots Gamebar|Meta+G|qs ipc call gamebarIpc toggleGamebar"
+    "qsdots-agent|qsDots Agent|Meta+Space|qs ipc call agentIpc toggleAgent"
+    "qsdots-launcher|qsDots Launcher|Meta+A|qs ipc call launcherIpc toggleLauncher"
+    "qsdots-wallpaper|qsDots Wallpapers|Meta+F1|qs ipc call wallpaperSwitcher toggleVisible"
+    "qsdots-reload|qsDots Reload|Meta+Shift+R|/usr/bin/bash ${HOME}/.config/quickshell/reload.sh"
+  )
+
+  for spec in "${binds[@]}"; do
+    IFS='|' read -r id name keys exec_line <<<"$spec"
+    file="${apps}/${id}.desktop"
+    cat > "$file" << EOF
+[Desktop Entry]
+Type=Application
+Name=${name}
+Exec=${exec_line}
+NoDisplay=true
+X-KDE-Shortcuts=${keys}
+EOF
+    kwriteconfig6 --file kglobalshortcutsrc \
+      --group services --group "${id}.desktop" \
+      --key _launch "${keys},${keys},${name}"
+    kwriteconfig6 --file kglobalshortcutsrc \
+      --group services --group "${id}.desktop" \
+      --key _k_friendly_name "${name}"
+  done
+
+  if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+  fi
+  if command -v qdbus6 >/dev/null 2>&1; then
+    qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.doRegister >/dev/null 2>&1 || true
+  fi
+  ok "Registered KDE shortcuts for the shell. Log out once if a chord does not fire yet."
+}
+
+# ---------------------------------------------------------------------------
 # Post-install notes
 # ---------------------------------------------------------------------------
 print_notes() {
@@ -1098,8 +1201,10 @@ ${C_BOLD}Next steps${C_RESET}
   • qsDots runs as a ${C_BOLD}Hyprland${C_RESET} session. Log out and choose Hyprland
     at your display manager (Plasma/GNOME/etc. stay installed).
   • On Hyprland start, autostart launches: awww-daemon, qs (quickshell), hypridle, hyprsunset.
-  • On KDE, ~/.config/autostart starts awww-daemon, restores the wallpaper, then qs.
-    The shell lock calls loginctl there; Hyprland still uses its own lock.
+  • On KDE, a regular file at ~/.config/autostart/qsDots.desktop starts the shell.
+    Log out and back in after install. Shell shortcuts are registered with KDE
+    (Meta+L lock, Meta+J bar, Meta+G gamebar, Meta+Space agent, Meta+A launcher,
+    Meta+F1 wallpapers, Meta+Shift+R reload). Super itself stays Plasma's menu.
   • Sample wallpaper lives in ~/Pictures/wallpapers; matugen seeds colors from it
     at install. Change wallpapers later in the shell to regenerate.
   • Shell: Oh My Zsh + powerlevel10k (~/.zshrc, ~/.p10k.zsh). Put machine-specific
@@ -1135,6 +1240,8 @@ main() {
 
   install_moga_cursors || true
   handle_stow || true
+  install_kde_autostart || true
+  install_kde_shortcuts || true
   ensure_hypr_custom || true
   ensure_zsh_stack || true
   setup_matugenfox || true
