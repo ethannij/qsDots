@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=qsDots
+Comment=Start quickshell and restore the awww wallpaper under KDE
+Exec=bash -c "exec \"$HOME/.config/autostart/qsDots-kde.sh\""
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+StartupNotify=false
+Terminal=false

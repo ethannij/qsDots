@@ -1098,6 +1098,8 @@ ${C_BOLD}Next steps${C_RESET}
   • qsDots runs as a ${C_BOLD}Hyprland${C_RESET} session. Log out and choose Hyprland
     at your display manager (Plasma/GNOME/etc. stay installed).
   • On Hyprland start, autostart launches: awww-daemon, qs (quickshell), hypridle, hyprsunset.
+  • On KDE, ~/.config/autostart starts awww-daemon, restores the wallpaper, then qs.
+    The shell lock calls loginctl there; Hyprland still uses its own lock.
   • Sample wallpaper lives in ~/Pictures/wallpapers; matugen seeds colors from it
     at install. Change wallpapers later in the shell to regenerate.
   • Shell: Oh My Zsh + powerlevel10k (~/.zshrc, ~/.p10k.zsh). Put machine-specific

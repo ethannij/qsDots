@@ -16,6 +16,14 @@ Item {
 
     // Functions to lock and unlock
     function lock() {
+        // KWin does not implement ext-session-lock-v1. Setting WlSessionLock.locked
+        // there drops the Wayland connection and quickshell exits. Hyprland sets
+        // HYPRLAND_INSTANCE_SIGNATURE, so this session keeps the secure lock.
+        const desktop = Quickshell.env("XDG_CURRENT_DESKTOP") || "";
+        if ((Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "") === "" && desktop.indexOf("KDE") !== -1) {
+            Quickshell.execDetached(["loginctl", "lock-session"]);
+            return;
+        }
         if (locked || arming)
             return;
         arming = true
