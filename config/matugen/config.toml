@@ -137,7 +137,7 @@ post_hook = '~/.config/matugen/post-hook-scripts/gtk-themes-reload.sh'
 [templates.plasma]
 input_path = 'templates/plasma.colors'
 output_path = '~/.local/share/color-schemes/Matugen.colors'
-post_hook = 'case ":${XDG_CURRENT_DESKTOP:-}:" in *KDE*|*kde*) command -v plasma-apply-colorscheme >/dev/null 2>&1 && plasma-apply-colorscheme Matugen || true ;; esac'
+post_hook = '~/.config/matugen/post-hook-scripts/plasma-reload.sh'
 
 [templates.nvim]
 input_path = 'templates/nvim-colors.vim'
