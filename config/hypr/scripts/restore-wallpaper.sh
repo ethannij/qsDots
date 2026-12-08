@@ -18,6 +18,7 @@ fi
 
 # Prefer awww's own cache (set by a previous successful `awww img` / matugen).
 if awww restore &>/dev/null; then
+  bash "${HOME}/.config/hypr/scripts/sync-plasma-wallpaper.sh" || true
   exit 0
 fi
 
@@ -36,7 +37,8 @@ if [[ ! -f "$wallpaper" ]]; then
   exit 1
 fi
 
-exec awww img \
+awww img \
   --transition-type simple \
   --transition-step 255 \
   "$wallpaper"
+bash "${HOME}/.config/hypr/scripts/sync-plasma-wallpaper.sh" "$wallpaper" || true
