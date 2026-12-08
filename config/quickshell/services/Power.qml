@@ -174,8 +174,8 @@ Singleton {
     function deviceLabel(device) {
         if (device?.isLaptopBattery)
             return "Laptop"
-        if (device.model)
+        if (device?.model)
             return device.model
-        return UPowerDeviceType.toString(device.type)
+        return UPowerDeviceType.toString(device?.type)
     }
 }

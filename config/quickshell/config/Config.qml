@@ -89,4 +89,7 @@ Singleton {
     // Wallpaper
     readonly property string wallpaperDirectory: States.wallpaperDirectory
     readonly property int wallpaperCycleSeconds: States.wallpaperCycleSeconds
+
+    // Bezel
+    readonly property int bezelSize: 0
 }

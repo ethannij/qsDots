@@ -13,13 +13,20 @@ Item {
     ColorizedIcon {
         id: indicator
         source: Qt.resolvedUrl(Quickshell.shellPath("modules/img/widgets/idle/idle.svg"))
-        color: Colors.md3.tertiary
+        color: hover.hovered ? Colors.md3.primary : Colors.md3.tertiary
         size: Config.barHeight * 0.5
-    }
+
+        Behavior on color {
+          ColorAnimation {
+            duration: Config.animMs
+            easing.type: Easing[Config.animEasingSmooth]
+          }
+        }
+      }
 
     HoverHandler {
         id: hover
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: Qt.arrowCursor
     }
     TapHandler {
         gesturePolicy: TapHandler.ReleaseWithinBounds

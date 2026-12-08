@@ -40,6 +40,8 @@ Singleton {
     property alias showBluetoothStatus: adapter.showBluetoothStatus
     property alias showGamemodeStatus: adapter.showGamemodeStatus
     property alias liveMediaVisualizer: adapter.liveMediaVisualizer
+    property alias useNotch: adapter.useNotch
+    property alias bezelOnCorners: adapter.bezelOnCorners
 
     function togglePinned(id) {
         const current = pinnedBatteries;
@@ -181,6 +183,8 @@ Singleton {
             property bool showBluetoothStatus: true
             property bool showGamemodeStatus: true
             property bool liveMediaVisualizer: true
+            property bool useNotch: false
+            property bool bezelOnCorners: false
         }
     }
 }

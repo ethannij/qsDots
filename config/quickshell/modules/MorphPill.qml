@@ -257,7 +257,10 @@ Item {
         offset: Qt.vector2d(0, 2)
         spread: 5
         color: Colors.md3.shadow
-        radius: rect.radius
+        topLeftRadius: rect.topLeftRadius
+        topRightRadius: rect.topRightRadius
+        bottomLeftRadius: rect.bottomLeftRadius
+        bottomRightRadius: rect.bottomRightRadius
         opacity: 0.7
     }
 
@@ -286,8 +289,15 @@ Item {
         anchors.centerIn: parent
         //color: Gamemode.active ? Colors.md3.surface :Qt.alpha(Colors.md3.surface, 0.6)
         color: Colors.md3.surface
-        border.width: Gamemode.active || ColorScheme.colorScheme === "oled" ? Config.borderWidth : 0
-        radius: Gamemode.active ? 0 : Math.min(height / 2, morphPill.restHeight / 2 + Config.shellPadV)
+        border.width: Gamemode.active || ColorScheme.colorScheme === "oled" && !States.useNotch ? Config.borderWidth : 0
+        property real topRadius: Gamemode.active || States.useNotch ? 0 : Math.min(height / 2, morphPill.restHeight / 2 + Config.shellPadV)
+        property real bottomRadius: Gamemode.active ? 0 : Math.min(height / 2, morphPill.restHeight / 2 + Config.shellPadV)
+        topLeftRadius: topRadius
+        topRightRadius: topRadius
+        bottomLeftRadius: bottomRadius
+        bottomRightRadius: bottomRadius
+
+        //radius: Gamemode.active ? 0 : Math.min(height / 2, morphPill.restHeight / 2 + Config.shellPadV)
         border.color: Gamemode.active || ColorScheme.colorScheme === "oled" ? Colors.md3.outline_variant : "transparent"
 
         Behavior on radius {

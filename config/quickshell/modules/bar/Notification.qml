@@ -29,6 +29,13 @@ PillShape {
 
         font: StylizedFont.body
         color: root.hovered ? Colors.md3.primary : Colors.md3.tertiary
+
+        Behavior on color {
+          ColorAnimation {
+            duration: Config.animMs
+            easing.type: Easing[Config.animEasingSmooth]
+          }
+        }
     }
 
     onTapped: {

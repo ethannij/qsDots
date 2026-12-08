@@ -24,7 +24,7 @@ Variants {
         property alias barVisible: bar.visible
 
         exclusionMode: ExclusionMode.Normal
-        exclusiveZone: morphPill.restHeight + Config.barMarginV
+        exclusiveZone: morphPill.restHeight + (States.useNotch ? 0 : Config.barMarginV)
         color: "transparent"
         implicitHeight: modelData.height
 
@@ -68,7 +68,7 @@ Variants {
             id: morphPill
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.topMargin: Config.barMarginV
+            anchors.topMargin: States.useNotch ? 0 : Config.barMarginV
             visible: Config.showClock
             opacity: bars.lockHeld ? 0 : 1
             z: 1

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import qs.theme
 import qs.config
@@ -70,79 +72,129 @@ Item {
 
     Rectangle {
         id: menu
-        anchors.left: button.right
-        anchors.verticalCenter: button.verticalCenter
-        implicitWidth: column.implicitWidth + root.menuPadding * 2
-        implicitHeight: column.implicitHeight + root.menuPadding * 2
+        // The root is only as tall as the button. A child drawn past that is
+        // never hit-tested, so the open list has to live on the window.
+        width: column.implicitWidth + root.menuPadding * 2
+        height: column.implicitHeight + root.menuPadding * 2
         color: Colors.role.raised
-        visible: root.opened
+        visible: root.opened && placed
         enabled: visible
         radius: root.menuRadius
-        anchors.topMargin: Config.spaceSm
-        anchors.bottomMargin: Config.spaceSm
-        z: 2
+        z: root.opened ? 100 : 0
 
-        states: [
-            State {
-                when: root.direction === "left"
-                AnchorChanges {
-                    target: menu
-                    anchors.left: undefined
-                    anchors.right: button.left
-                    anchors.verticalCenter: button.verticalCenter
-                }
-            },
-            State {
-                when: root.direction === "down"
-                AnchorChanges {
-                    target: menu
-                    anchors.left: undefined
-                    anchors.verticalCenter: undefined
-                    anchors.top: button.bottom
-                    anchors.horizontalCenter: button.horizontalCenter
-                }
-            },
-            State {
-                when: root.direction === "up"
-                AnchorChanges {
-                    target: menu
-                    anchors.left: undefined
-                    anchors.verticalCenter: undefined
-                    anchors.bottom: button.top
-                    anchors.horizontalCenter: button.horizontalCenter
-                }
+        property bool placed: false
+
+        function place() {
+            if (!root.opened || parent === null || parent === root || width <= 0 || height <= 0)
+                return;
+            const p = button.mapToItem(parent, 0, 0);
+            if (root.direction === "left")
+                x = p.x - width;
+            else if (root.direction === "down" || root.direction === "up")
+                x = p.x + (button.width - width) / 2;
+            else
+                x = p.x + button.width;
+
+            if (root.direction === "down")
+                y = p.y + button.height + Config.spaceSm;
+            else if (root.direction === "up")
+                y = p.y - height - Config.spaceSm;
+            else
+                y = p.y + (button.height - height) / 2;
+            placed = true;
+        }
+
+        function syncOpen() {
+            if (!root.opened) {
+                placed = false;
+                if (parent !== root)
+                    parent = root;
+                return;
             }
-        ]
+            const overlay = Window.window ? Window.window.contentItem : null;
+            if (overlay && parent !== overlay)
+                parent = overlay;
+            place();
+        }
+
+        onParentChanged: place()
+        onWidthChanged: if (root.opened)
+            place()
+        onHeightChanged: if (root.opened)
+            place()
+
+        Connections {
+            target: root
+            function onOpenedChanged() {
+                menu.syncOpen();
+            }
+            function onDirectionChanged() {
+                menu.place();
+            }
+        }
+
+        Connections {
+            target: button
+            function onXChanged() {
+                menu.place();
+            }
+            function onYChanged() {
+                menu.place();
+            }
+            function onWidthChanged() {
+                menu.place();
+            }
+            function onHeightChanged() {
+                menu.place();
+            }
+        }
+
+        // Padding sits outside the column, so it needs its own eater.
+        MouseArea {
+            anchors.fill: parent
+            z: -1
+            onPressed: mouse => mouse.accepted = true
+        }
 
         Column {
             id: column
             anchors.fill: parent
             anchors.margins: root.menuPadding
-            spacing: Config.spaceSm
+            spacing: 0
 
             Repeater {
+                id: entries
                 model: root.model
 
-                Text {
-                    id: menuText
+                Item {
+                    id: entry
                     required property var modelData
-                    color: menuMouse.containsMouse ? root.itemHoverColor : root.itemColor
-                    text: root.labelFor(modelData)
-                    font: root.itemFont
-                    elide: Text.ElideRight
-                    clip: true
-                    width: root.itemWidth
+                    required property int index
+                    implicitWidth: root.itemWidth
+                    implicitHeight: menuText.implicitHeight + (index < entries.count - 1 ? Config.spaceSm : 0)
+                    width: implicitWidth
+                    height: implicitHeight
 
-                    MouseArea {
-                        id: menuMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        z: 2
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.selected(menuText.modelData);
+                    Text {
+                        id: menuText
+                        width: parent.width
+                        text: root.labelFor(entry.modelData)
+                        color: menuHover.hovered ? root.itemHoverColor : root.itemColor
+                        font: root.itemFont
+                        elide: Text.ElideRight
+                        clip: true
+                    }
+
+                    TapHandler {
+                        onTapped: {
+                            root.selected(entry.modelData);
                             root.opened = false;
                         }
+                    }
+
+                    HoverHandler {
+                        id: menuHover
+                        cursorShape: Qt.PointingHandCursor
                     }
                 }
             }

@@ -91,11 +91,13 @@ Item {
     property real barHeight: 0
 
     // Covering the lockscreen when unlocked
-    onLockedChanged: if (!locked) {
-        covering = false;
-        PillController.pillLock = false;
-    } else if (locked) {
-        PillController.pillLock = true;
+    onLockedChanged: {
+        if (!locked) {
+            covering = false;
+            PillController.pillLock = false;
+        } else {
+            PillController.pillLock = true;
+        }
     }
 
     // Timer to finish unlock while closing = true
@@ -208,9 +210,17 @@ Item {
                 opacity: 0.3 * lockPill.open
             }
 
+            MouseArea {
+                anchors.fill: parent
+                z: 0
+                enabled: session.expanded
+                onClicked: session.expanded = false
+            }
+
             // The animated Pill
             Item {
                 id: lockPill
+                z: 1
 
                 // Pill animation definitions, similar to morphPill
                 property real open: 0
@@ -396,6 +406,15 @@ Item {
                         }
                     }
                 }
+            }
+
+            LockSession {
+                id: session
+                z: 2
+                shown: root.locked && !root.closing && lockPill.open > 0.98 && !openAnim.running
+                diameter: lockPill.height * lockPill.scale
+                x: Math.min(lockPill.x + lockPill.width / 2 + lockPill.width * lockPill.scale / 2 + Config.spaceXl, Math.max(Config.spaceLg, parent.width - width - Config.spaceLg))
+                y: lockPill.y + lockPill.height / 2 - height / 2
             }
         }
     }

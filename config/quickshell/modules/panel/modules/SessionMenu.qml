@@ -33,11 +33,11 @@ Item {
     readonly property var actions: [
         {
             label: "shutdown",
-            cmd: ["systemctl", "poweroff"]
+            cmd: ["bash", "-c", "\"$HOME/.config/hypr/custom/wled-off.sh\"; systemctl poweroff"]
         },
         {
             label: "reboot",
-            cmd: ["systemctl", "reboot"]
+            cmd: ["bash", "-c", "\"$HOME/.config/hypr/custom/wled-off.sh\"; systemctl reboot"]
         },
         {
             label: "logout",
@@ -110,16 +110,12 @@ Item {
                         enabled: background.opacity > 0
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: {
-                            // Prevents LEDs from staying on after shutdown (because how are you supposed to turn them off without rebooting)
                             const cmd = entry.modelData.cmd;
                             function go() {
                                 Quickshell.execDetached(cmd);
                                 PillController.closeOverlay();
                             }
-                            if (entry.modelData.label === "shutdown" && WLED.wledExists && WLED.on) {
-                                WLED.toggle();
-                                go();
-                            } else if (entry.modelData.label === "sleep") {
+                            if (entry.modelData.label === "sleep") {
                                 Quickshell.execDetached(["qs", "ipc", "call", "lockscreenIpc", "lock"]) // sleep also locks screen
                                 go();
                             } else

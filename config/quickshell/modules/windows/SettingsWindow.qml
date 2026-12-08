@@ -118,87 +118,141 @@ Window {
 
             clip: true
 
-                Item {
-                    id: generalPage
-                    anchors.fill: parent
-                    visible: root.activeTab === "General"
-                    anchors.margins: Config.spaceMd
+            Item {
+                id: generalPage
+                anchors.fill: parent
+                visible: root.activeTab === "General"
+                anchors.margins: Config.spaceMd
 
-                    Column {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: Config.spaceXl
+                Column {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Config.spaceXl
 
-                        Item {
-                            id: clockSettings
-                            implicitWidth: generalPage.width
-                            implicitHeight: clockTitle.height + clockRow.height
+                    Item {
+                        id: clockSettings
+                        implicitWidth: generalPage.width
+                        implicitHeight: clockTitle.height + clockRow.height
+                        Text {
+                            id: clockTitle
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Clock"
+                            font: StylizedFont.title
+                            color: Colors.md3.on_surface
+                        }
+                        Row {
+                            id: clockRow
+                            spacing: Config.spaceMd
+                            anchors.top: clockTitle.bottom
                             Text {
-                                id: clockTitle
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Clock"
-                                font: StylizedFont.title
+                                text: "24 Hour Clock"
+                                font: StylizedFont.bold
                                 color: Colors.md3.on_surface
                             }
-                            Row {
-                                id: clockRow
-                                spacing: Config.spaceMd
-                                anchors.top: clockTitle.bottom
-                                Text {
-                                    text: "24 Hour Clock"
-                                    font: StylizedFont.bold
-                                    color: Colors.md3.on_surface
-                                }
-                                PillSwitch {
-                                    id: twentyFourHourClockSwitch
-                                    onClicked: States.twentyFourHourClock = !States.twentyFourHourClock
+                            PillSwitch {
+                                id: twentyFourHourClockSwitch
+                                onClicked: States.twentyFourHourClock = !States.twentyFourHourClock
 
-                                    Binding {
-                                        target: twentyFourHourClockSwitch
-                                        property: "checked"
-                                        value: States.twentyFourHourClock
-                                    }
+                                Binding {
+                                    target: twentyFourHourClockSwitch
+                                    property: "checked"
+                                    value: States.twentyFourHourClock
                                 }
                             }
                         }
+                    }
 
-                        Item {
-                            id: workspacesSettings
-                            implicitWidth: generalPage.width
-                            implicitHeight: workspacesTitle.height + workspacesRow.height
+                    Item {
+                        id: workspacesSettings
+                        implicitWidth: generalPage.width
+                        implicitHeight: workspacesTitle.height + workspacesRow.height
+                        Text {
+                            id: workspacesTitle
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Workspaces"
+                            font: StylizedFont.title
+                            color: Colors.md3.on_surface
+                        }
+
+                        Row {
+                            id: workspacesRow
+                            spacing: Config.spaceMd
+                            anchors.top: workspacesTitle.bottom
                             Text {
-                                id: workspacesTitle
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Workspaces"
-                                font: StylizedFont.title
+                                id: workspaceCountText
+                                text: "Workspace Count"
+                                font: StylizedFont.bold
                                 color: Colors.md3.on_surface
                             }
 
+                            UserInput {
+                                id: workspaceCountInput
+                                anchors.verticalCenter: workspaceCountText.verticalCenter
+                                text: States.workspaceCount
+                                onAccepted: {
+                                    const n = parseInt(text, 10);
+                                    if (Number.isFinite(n) && n > 0)
+                                        States.workspaceCount = n;
+                                    else
+                                        States.workspaceCount = 5;
+                                    focus = false;
+                                }
+
+                                Keys.onEscapePressed: {
+                                    text = States.workspaceCount > 0 ? String(States.workspaceCount) : "";
+                                }
+
+                                Keys.onEnterPressed: {
+                                    accepted();
+                                    focus = false;
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: wallpaperSettings
+                        implicitWidth: generalPage.width
+                        implicitHeight: wallpaperTitle.height + wallpaperRow.height
+
+                        Text {
+                            id: wallpaperTitle
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Wallpaper"
+                            font: StylizedFont.title
+                            color: Colors.md3.on_surface
+                        }
+
+                        Column {
+                            id: wallpaperColumn
+                            spacing: Config.spaceMd
+                            anchors.top: wallpaperTitle.bottom
+
                             Row {
-                                id: workspacesRow
+                                id: wallpaperRow
                                 spacing: Config.spaceMd
-                                anchors.top: workspacesTitle.bottom
+
                                 Text {
-                                    id: workspaceCountText
-                                    text: "Workspace Count"
+                                    id: wallpaperCycleSecondsText
+                                    text: "Wallpaper Cycle Seconds"
                                     font: StylizedFont.bold
                                     color: Colors.md3.on_surface
                                 }
 
                                 UserInput {
-                                    id: workspaceCountInput
-                                    anchors.verticalCenter: workspaceCountText.verticalCenter
-                                    text: States.workspaceCount
+                                    id: wallpaperCycleSecondsInput
+                                    anchors.verticalCenter: wallpaperCycleSecondsText.verticalCenter
+                                    text: States.wallpaperCycleSeconds
                                     onAccepted: {
                                         const n = parseInt(text, 10);
                                         if (Number.isFinite(n) && n > 0)
-                                            States.workspaceCount = n;
+                                            Wallpapers.startCycle(n);
                                         else
-                                            States.workspaceCount = 5;
+                                            Wallpapers.stopCycle();
                                         focus = false;
                                     }
 
                                     Keys.onEscapePressed: {
-                                        text = States.workspaceCount > 0 ? String(States.workspaceCount) : "";
+                                        text = Wallpapers.cycleSeconds > 0 ? String(Wallpapers.cycleSeconds) : "";
                                     }
 
                                     Keys.onEnterPressed: {
@@ -207,112 +261,61 @@ Window {
                                     }
                                 }
                             }
-                        }
 
-                        Item {
-                            id: wallpaperSettings
-                            implicitWidth: generalPage.width
-                            implicitHeight: wallpaperTitle.height + wallpaperRow.height
-
-                            Text {
-                                id: wallpaperTitle
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Wallpaper"
-                                font: StylizedFont.title
-                                color: Colors.md3.on_surface
-                            }
-
-                            Column {
-                                id: wallpaperColumn
+                            Row {
+                                id: wallpaperDirectoryRow
                                 spacing: Config.spaceMd
-                                anchors.top: wallpaperTitle.bottom
-
-                                Row {
-                                    id: wallpaperRow
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        id: wallpaperCycleSecondsText
-                                        text: "Wallpaper Cycle Seconds"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    UserInput {
-                                        id: wallpaperCycleSecondsInput
-                                        anchors.verticalCenter: wallpaperCycleSecondsText.verticalCenter
-                                        text: States.wallpaperCycleSeconds
-                                        onAccepted: {
-                                            const n = parseInt(text, 10);
-                                            if (Number.isFinite(n) && n > 0)
-                                                Wallpapers.startCycle(n);
-                                            else
-                                                Wallpapers.stopCycle();
-                                            focus = false;
-                                        }
-
-                                        Keys.onEscapePressed: {
-                                            text = Wallpapers.cycleSeconds > 0 ? String(Wallpapers.cycleSeconds) : "";
-                                        }
-
-                                        Keys.onEnterPressed: {
-                                            accepted();
-                                            focus = false;
-                                        }
-                                    }
+                                Text {
+                                    id: wallpaperDirectoryText
+                                    text: "Wallpaper Directory"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
                                 }
-
-                                Row {
-                                    id: wallpaperDirectoryRow
-                                    spacing: Config.spaceMd
-                                    Text {
-                                        id: wallpaperDirectoryText
-                                        text: "Wallpaper Directory"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-                                    UserInput {
-                                        id: wallpaperDirectoryInput
-                                        anchors.verticalCenter: wallpaperDirectoryText.verticalCenter
-                                        text: States.wallpaperDirectory
-                                        onAccepted: {
-                                            States.wallpaperDirectory = text;
-                                        }
+                                UserInput {
+                                    id: wallpaperDirectoryInput
+                                    anchors.verticalCenter: wallpaperDirectoryText.verticalCenter
+                                    text: States.wallpaperDirectory
+                                    onAccepted: {
+                                        States.wallpaperDirectory = text;
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                Item {
-                    id: appearancePage
-                    anchors.fill: parent
-                    visible: root.activeTab === "Appearance"
-                    anchors.margins: Config.spaceMd
+            Item {
+                id: appearancePage
+                anchors.fill: parent
+                visible: root.activeTab === "Appearance"
+                anchors.margins: Config.spaceMd
 
-                    function schemeName(value) {
-                        if (value === "light")
-                            return "Light";
-                        if (value === "oled")
-                            return "OLED";
-                        return "Dark";
-                    }
+                function schemeName(value) {
+                    if (value === "light")
+                        return "Light";
+                    if (value === "oled")
+                        return "OLED";
+                    return "Dark";
+                }
 
-                    Text {
-                        id: appearanceTitle
-                        text: "Appearance"
-                        font: StylizedFont.title
-                        color: Colors.md3.on_surface
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
-                    }
+                Text {
+                    id: appearanceTitle
+                    text: "Appearance"
+                    font: StylizedFont.title
+                    color: Colors.md3.on_surface
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                }
+
+                Column {
+                    id: appearanceColumn
+                    spacing: Config.spaceXl
+                    anchors.top: appearanceTitle.bottom
 
                     Row {
                         id: colorSchemeRow
                         spacing: Config.spaceMd
-                        anchors.left: parent.left
-                        anchors.top: appearanceTitle.bottom
 
                         Text {
                             id: colorSchemeLabel
@@ -340,279 +343,351 @@ Window {
                             menuPadding: Config.spaceSm
                             onSelected: modelData => ColorScheme.setScheme(modelData.value)
                             model: [
-                                { text: "Light", value: "light" },
-                                { text: "Dark", value: "dark" },
-                                { text: "OLED", value: "oled" }
+                                {
+                                    text: "Light",
+                                    value: "light"
+                                },
+                                {
+                                    text: "Dark",
+                                    value: "dark"
+                                },
+                                {
+                                    text: "OLED",
+                                    value: "oled"
+                                }
                             ]
                         }
                     }
-                }
-                Item {
-                    id: behaviorPage
-                    anchors.fill: parent
-                    visible: root.activeTab === "Behavior"
-                    anchors.margins: Config.spaceMd
 
-                    Column {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: Config.spaceXl
+                    Row {
+                        id: notchRow
+                        spacing: Config.spaceMd
 
                         Item {
-                            id: batterySettings
-                            implicitWidth: behaviorPage.width
-                            implicitHeight: batteryTitle.height + batteryColumn.height
+                            implicitWidth: notchTextSizing.width
+                            implicitHeight: notchTextSizing.height
 
                             Text {
-                                id: batteryTitle
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Battery"
-                                font: StylizedFont.title
+                                id: notchLabel
+                                text: "Bar Style: " + (States.useNotch ? "Notch" : "Pill")
+                                font: StylizedFont.bold
                                 color: Colors.md3.on_surface
+                                anchors.verticalCenter: parent.verticalCenter
                             }
 
-                            Column {
-                                id: batteryColumn
-                                spacing: Config.spaceMd
-                                anchors.top: batteryTitle.bottom
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Show when charging or low"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: pinBatteryOnAlertSwitch
-                                        onClicked: States.pinBatteryOnAlert = !States.pinBatteryOnAlert
-
-                                        Binding {
-                                            target: pinBatteryOnAlertSwitch
-                                            property: "checked"
-                                            value: States.pinBatteryOnAlert
-                                        }
-                                    }
-                                }
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        id: batteryLowText
-                                        text: "Low battery percent"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    UserInput {
-                                        anchors.verticalCenter: batteryLowText.verticalCenter
-                                        text: States.batteryLowPercent
-                                        intOnly: true
-                                        onAccepted: {
-                                            const n = parseInt(text, 10);
-                                            if (Number.isFinite(n) && n > 0 && n < 100)
-                                                States.batteryLowPercent = n;
-                                            else
-                                                States.batteryLowPercent = 25;
-                                            focus = false;
-                                        }
-
-                                        Keys.onEscapePressed: {
-                                            text = States.batteryLowPercent;
-                                            focus = false;
-                                        }
-
-                                        Keys.onEnterPressed: {
-                                            accepted();
-                                            focus = false;
-                                        }
-                                    }
-                                }
+                            Text {
+                                id: notchTextSizing
+                                text: "Bar Style: Notch"
+                                visible: false
+                                font: StylizedFont.bold
+                                color: Colors.md3.on_surface
+                                anchors.verticalCenter: parent.verticalCenter
                             }
                         }
 
-                        Item {
-                            id: pillSettings
-                            implicitWidth: behaviorPage.width
-                            implicitHeight: pillTitle.height + pillColumn.height
+                        PillSwitch {
+                            id: notchSwitch
+                            onClicked: States.useNotch = !States.useNotch
 
-                            Text {
-                                id: pillTitle
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Pill"
-                                font: StylizedFont.title
-                                color: Colors.md3.on_surface
-                            }
-
-                            Column {
-                                id: pillColumn
-                                spacing: Config.spaceMd
-                                anchors.top: pillTitle.bottom
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Show volume changes"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: volumeFaceSwitch
-                                        onClicked: States.showVolumeFace = !States.showVolumeFace
-
-                                        Binding {
-                                            target: volumeFaceSwitch
-                                            property: "checked"
-                                            value: States.showVolumeFace
-                                        }
-                                    }
-                                }
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Show workspace changes"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: workspaceSwitch
-                                        onClicked: States.showWorkspaceFace = !States.showWorkspaceFace
-
-                                        Binding {
-                                            target: workspaceSwitch
-                                            property: "checked"
-                                            value: States.showWorkspaceFace
-                                        }
-                                    }
-                                }
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Show do not disturb"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: doNotDisturbSwitch
-                                        onClicked: States.showDoNotDisturb = !States.showDoNotDisturb
-
-                                        Binding {
-                                            target: doNotDisturbSwitch
-                                            property: "checked"
-                                            value: States.showDoNotDisturb
-                                        }
-                                    }
-                                }
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Show wifi status"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: wifiStatusSwitch
-                                        onClicked: States.showWifiStatus = !States.showWifiStatus
-
-                                        Binding {
-                                            target: wifiStatusSwitch
-                                            property: "checked"
-                                            value: States.showWifiStatus
-                                        }
-                                    }
-                                }
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Show bluetooth when enabled"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: bluetoothStatusSwitch
-                                        onClicked: States.showBluetoothStatus = !States.showBluetoothStatus
-
-                                        Binding {
-                                            target: bluetoothStatusSwitch
-                                            property: "checked"
-                                            value: States.showBluetoothStatus
-                                        }
-                                    }
-                                }
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Show gamemode when enabled"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: gamemodeStatusSwitch
-                                        onClicked: States.showGamemodeStatus = !States.showGamemodeStatus
-
-                                        Binding {
-                                            target: gamemodeStatusSwitch
-                                            property: "checked"
-                                            value: States.showGamemodeStatus
-                                        }
-                                    }
-                                }
-
-                                Row {
-                                    spacing: Config.spaceMd
-
-                                    Text {
-                                        text: "Live media visualizer (requires cava)"
-                                        font: StylizedFont.bold
-                                        color: Colors.md3.on_surface
-                                    }
-
-                                    PillSwitch {
-                                        id: liveMediaVisualizerSwitch
-                                        onClicked: States.liveMediaVisualizer = !States.liveMediaVisualizer
-
-                                        Binding {
-                                            target: liveMediaVisualizerSwitch
-                                            property: "checked"
-                                            value: States.liveMediaVisualizer
-                                        }
-                                    }
-                                }
+                            Binding {
+                                target: notchSwitch
+                                property: "checked"
+                                value: States.useNotch
                             }
                         }
                     }
-                }
-                Item {
-                    id: advancedPage
-                    anchors.fill: parent
-                    visible: root.activeTab === "Advanced"
-                    anchors.margins: Config.spaceMd
 
-                    Text {
-                        text: "Advanced"
-                        font: StylizedFont.title
-                        color: Colors.md3.on_surface
+                    Row {
+                        id: bezelRow
+                        spacing: Config.spaceMd
+
+                        Text {
+                            id: bezelLabel
+                            text: "Bezel on Corners"
+                            font: StylizedFont.bold
+                            color: Colors.md3.on_surface
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        PillSwitch {
+                            id: bezelSwitch
+                            onClicked: States.bezelOnCorners = !States.bezelOnCorners
+
+                            Binding {
+                                target: bezelSwitch
+                                property: "checked"
+                                value: States.bezelOnCorners
+                            }
+                        }
                     }
                 }
             }
+            Item {
+                id: behaviorPage
+                anchors.fill: parent
+                visible: root.activeTab === "Behavior"
+                anchors.margins: Config.spaceMd
+
+                Column {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Config.spaceXl
+
+                    Item {
+                        id: batterySettings
+                        implicitWidth: behaviorPage.width
+                        implicitHeight: batteryTitle.height + batteryColumn.height
+
+                        Text {
+                            id: batteryTitle
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Battery"
+                            font: StylizedFont.title
+                            color: Colors.md3.on_surface
+                        }
+
+                        Column {
+                            id: batteryColumn
+                            spacing: Config.spaceMd
+                            anchors.top: batteryTitle.bottom
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Show when charging or low"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: pinBatteryOnAlertSwitch
+                                    onClicked: States.pinBatteryOnAlert = !States.pinBatteryOnAlert
+
+                                    Binding {
+                                        target: pinBatteryOnAlertSwitch
+                                        property: "checked"
+                                        value: States.pinBatteryOnAlert
+                                    }
+                                }
+                            }
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    id: batteryLowText
+                                    text: "Low battery percent"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                UserInput {
+                                    anchors.verticalCenter: batteryLowText.verticalCenter
+                                    text: States.batteryLowPercent
+                                    intOnly: true
+                                    onAccepted: {
+                                        const n = parseInt(text, 10);
+                                        if (Number.isFinite(n) && n > 0 && n < 100)
+                                            States.batteryLowPercent = n;
+                                        else
+                                            States.batteryLowPercent = 25;
+                                        focus = false;
+                                    }
+
+                                    Keys.onEscapePressed: {
+                                        text = States.batteryLowPercent;
+                                        focus = false;
+                                    }
+
+                                    Keys.onEnterPressed: {
+                                        accepted();
+                                        focus = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: pillSettings
+                        implicitWidth: behaviorPage.width
+                        implicitHeight: pillTitle.height + pillColumn.height
+
+                        Text {
+                            id: pillTitle
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Pill"
+                            font: StylizedFont.title
+                            color: Colors.md3.on_surface
+                        }
+
+                        Column {
+                            id: pillColumn
+                            spacing: Config.spaceMd
+                            anchors.top: pillTitle.bottom
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Show volume changes"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: volumeFaceSwitch
+                                    onClicked: States.showVolumeFace = !States.showVolumeFace
+
+                                    Binding {
+                                        target: volumeFaceSwitch
+                                        property: "checked"
+                                        value: States.showVolumeFace
+                                    }
+                                }
+                            }
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Show workspace changes"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: workspaceSwitch
+                                    onClicked: States.showWorkspaceFace = !States.showWorkspaceFace
+
+                                    Binding {
+                                        target: workspaceSwitch
+                                        property: "checked"
+                                        value: States.showWorkspaceFace
+                                    }
+                                }
+                            }
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Show do not disturb"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: doNotDisturbSwitch
+                                    onClicked: States.showDoNotDisturb = !States.showDoNotDisturb
+
+                                    Binding {
+                                        target: doNotDisturbSwitch
+                                        property: "checked"
+                                        value: States.showDoNotDisturb
+                                    }
+                                }
+                            }
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Show wifi status"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: wifiStatusSwitch
+                                    onClicked: States.showWifiStatus = !States.showWifiStatus
+
+                                    Binding {
+                                        target: wifiStatusSwitch
+                                        property: "checked"
+                                        value: States.showWifiStatus
+                                    }
+                                }
+                            }
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Show bluetooth when enabled"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: bluetoothStatusSwitch
+                                    onClicked: States.showBluetoothStatus = !States.showBluetoothStatus
+
+                                    Binding {
+                                        target: bluetoothStatusSwitch
+                                        property: "checked"
+                                        value: States.showBluetoothStatus
+                                    }
+                                }
+                            }
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Show gamemode when enabled"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: gamemodeStatusSwitch
+                                    onClicked: States.showGamemodeStatus = !States.showGamemodeStatus
+
+                                    Binding {
+                                        target: gamemodeStatusSwitch
+                                        property: "checked"
+                                        value: States.showGamemodeStatus
+                                    }
+                                }
+                            }
+
+                            Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                    text: "Live media visualizer (requires cava)"
+                                    font: StylizedFont.bold
+                                    color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                    id: liveMediaVisualizerSwitch
+                                    onClicked: States.liveMediaVisualizer = !States.liveMediaVisualizer
+
+                                    Binding {
+                                        target: liveMediaVisualizerSwitch
+                                        property: "checked"
+                                        value: States.liveMediaVisualizer
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Item {
+                id: advancedPage
+                anchors.fill: parent
+                visible: root.activeTab === "Advanced"
+                anchors.margins: Config.spaceMd
+
+                Text {
+                    text: "Advanced"
+                    font: StylizedFont.title
+                    color: Colors.md3.on_surface
+                }
+            }
+        }
     }
 }

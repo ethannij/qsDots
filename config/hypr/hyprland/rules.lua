@@ -81,6 +81,15 @@ hl.window_rule({
 })
 
 hl.window_rule({
+	-- float file manager
+	match = {
+		class = "org.gnome.Nautilus",
+	},
+
+	float = true,
+})
+
+hl.window_rule({
 	name = "Quickshell Test Window",
 	match = {
 		title = "TestWindow",
@@ -93,7 +102,7 @@ hl.window_rule({
 	match = {
 		title = "QsDots Settings",
 	},
-	float = true
+	float = true,
 })
 
 hl.window_rule({

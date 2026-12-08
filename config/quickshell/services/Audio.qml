@@ -7,7 +7,7 @@ import qs.config
 Singleton {
     id: root
     property var sink: Pipewire.defaultAudioSink
-    property list<var> sinks: Pipewire.nodes.values.filter(node => node.isSink && node.audio && !node.isStream)
+    property list<var> sinks: Pipewire.nodes?.values?.filter(node => node.isSink && node.audio && !node.isStream)
 
     readonly property bool ready: sink && sink.ready
     readonly property bool muted: ready && sink.audio.muted
