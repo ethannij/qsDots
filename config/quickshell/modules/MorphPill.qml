@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import qs.modules.bar
 import qs.services
 import qs.modules.behaviors
@@ -20,6 +21,7 @@ Item {
     readonly property bool agentOnly: PillController.activeFace === "agent"
     readonly property bool pillLock: PillController.pillLock
     property alias dateShown: clock.showDate
+    readonly property real ear: States.useNotch && !Gamemode.active ? 10 : 0
 
     readonly property Item face: {
         switch (PillController.activeFace) {
@@ -141,7 +143,7 @@ Item {
 
     readonly property real grow: morph
 
-    width: restW + hoverGrow * (1 - morph) + (Config.controlPanelW - restW) * grow
+    width: restW + hoverGrow * (1 - morph) + (Config.controlPanelW - restW) * grow + (ear * 2)
     height: restH + hoverGrow * (1 - morph) + (openH - restH) * grow
     implicitWidth: width
     implicitHeight: height
@@ -286,7 +288,9 @@ Item {
         id: rect
         implicitWidth: parent.implicitWidth
         implicitHeight: parent.implicitHeight
-        anchors.centerIn: parent
+        anchors.fill: parent
+        anchors.leftMargin: morphPill.ear
+        anchors.rightMargin: morphPill.ear
         //color: Gamemode.active ? Colors.md3.surface :Qt.alpha(Colors.md3.surface, 0.6)
         color: Colors.md3.surface
         border.width: Gamemode.active || ColorScheme.colorScheme === "oled" && !States.useNotch ? Config.borderWidth : 0
@@ -315,6 +319,79 @@ Item {
                 if (doNotDisturbHover.hovered || PillController.overlay !== "none")
                     return;
                 PillController.showPanel();
+            }
+        }
+    }
+
+    // Top outer flare on notch
+    Shape {
+        id: notchFlareLeft
+        anchors.left: rect.left
+        anchors.top: rect.top
+        anchors.leftMargin: -morphPill.ear
+        width: morphPill.ear + 1
+        height: morphPill.ear
+        visible: States.useNotch && !Gamemode.active
+        antialiasing: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: rect.color
+            strokeWidth: 0
+            startX: morphPill.ear
+            startY: 0
+            PathLine {
+                x: 0
+                y: 0
+            }
+            PathArc {
+                x: morphPill.ear
+                y: morphPill.ear
+                radiusX: morphPill.ear
+                radiusY: morphPill.ear
+                direction: PathArc.Clockwise
+                useLargeArc: false
+            }
+            PathLine {
+                x: morphPill.ear
+                y: 0
+            }
+        }
+    }
+
+    Shape {
+        anchors.right: rect.right
+        anchors.top: rect.top
+        anchors.rightMargin: -morphPill.ear
+        width: morphPill.ear + 1
+        height: morphPill.ear
+        visible: States.useNotch && !Gamemode.active
+        antialiasing: true
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: rect.color
+            strokeWidth: 0
+            startX: 0
+            startY: 0
+            PathLine {
+                x: morphPill.ear + 1
+                y: 0
+            }
+            PathArc {
+                x: 1
+                y: morphPill.ear
+                radiusX: morphPill.ear
+                radiusY: morphPill.ear
+                direction: PathArc.Counterclockwise
+                useLargeArc: false
+            }
+            PathLine {
+                x: 0
+                y: morphPill.ear
+            }
+            PathLine {
+                x: 0
+                y: 0
             }
         }
     }
