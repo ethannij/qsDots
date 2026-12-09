@@ -625,7 +625,9 @@ Item {
                 id: faceHost
                 anchors.verticalCenter: parent.verticalCenter
                 width: face ? morphPill.face.implicitWidth : 0
-                height: face ? morphPill.face.implicitHeight : 0
+                readonly property real naturalHeight: face ? morphPill.face.implicitHeight : 0
+                readonly property real cappedHeight: PillController.activeFace === "notification" && clock.implicitHeight > 0 ? Math.min(naturalHeight, clock.implicitHeight) : naturalHeight
+                height: cappedHeight
                 implicitWidth: width
                 implicitHeight: height
                 clip: true
@@ -674,9 +676,10 @@ Item {
                     enabled: faceActive && restContent.enabled
                     visible: faceActive || opacity > 0
                     opacity: 0
-                    anchors.top: parent.top
+                    anchors.verticalCenter: parent.verticalCenter
                     chrome: false
                     padH: 0
+                    padV: 0
                 }
 
                 GameBar {
