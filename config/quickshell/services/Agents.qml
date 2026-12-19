@@ -9,7 +9,7 @@ Singleton {
     property string endpoint: "http://" + serverIp + ":" + serverPort + "/v1/chat/completions"
     property string serverIp: "10.8.0.1"
     property string serverPort: "11434"
-    property string model: "qwen3.5-16k"
+    property string model: "qwen3.5-32k"
     property var messages: []
     property bool busy: false
     property string error: ""

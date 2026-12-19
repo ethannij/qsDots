@@ -68,6 +68,8 @@ Item {
     readonly property real liveRestW: restContent.implicitWidth + Config.shellPadH * 2
     readonly property real liveRestH: restContent.implicitHeight + Config.shellPadV * 2
 
+    readonly property real zoneH: clock.implicitHeight > 0 ? clock.implicitHeight + Config.shellPadV * 2 : restH
+
     property string travelOverlay: "none"
     readonly property bool panelTravel: travelOverlay === "panel"
     // Stays on through the close so the row can fade back in after the shell is still.
@@ -625,9 +627,7 @@ Item {
                 id: faceHost
                 anchors.verticalCenter: parent.verticalCenter
                 width: face ? morphPill.face.implicitWidth : 0
-                readonly property real naturalHeight: face ? morphPill.face.implicitHeight : 0
-                readonly property real cappedHeight: PillController.activeFace === "notification" && clock.implicitHeight > 0 ? Math.min(naturalHeight, clock.implicitHeight) : naturalHeight
-                height: cappedHeight
+                height: face ? morphPill.face.implicitHeight : 0
                 implicitWidth: width
                 implicitHeight: height
                 clip: true
@@ -676,10 +676,9 @@ Item {
                     enabled: faceActive && restContent.enabled
                     visible: faceActive || opacity > 0
                     opacity: 0
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.top: parent.top
                     chrome: false
                     padH: 0
-                    padV: 0
                 }
 
                 GameBar {
