@@ -671,7 +671,28 @@ Window {
                                         value: States.liveMediaVisualizer
                                     }
                                 }
-                            }
+                              }
+
+                              Row {
+                                spacing: Config.spaceMd
+
+                                Text {
+                                  text: "High Resolution Visualizer"
+                                  font: StylizedFont.bold
+                                  color: Colors.md3.on_surface
+                                }
+
+                                PillSwitch {
+                                  id: highResolutionVisualizerSwitch
+                                  onClicked: States.highResolutionVisualizer = !States.highResolutionVisualizer
+                                  
+                                  Binding {
+                                    target: highResolutionVisualizerSwitch
+                                    property: "checked"
+                                    value: States.highResolutionVisualizer
+                                  }
+                                }
+                              }
                         }
                     }
                 }

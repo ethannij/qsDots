@@ -47,7 +47,7 @@ PillShape {
 
                 // 2px circles read as squares on most displays; 3px + AA looks round.
                 readonly property int barWidth: 3
-                readonly property int barCount: 11
+                readonly property int barCount: States.highResolutionVisualizer ? 22 : 11 
                 readonly property real barSpacing: (width - barCount * barWidth) / (barCount - 1)
                 // Continuous phase for the canned wave. Advanced on a low-rate
                 // timer so motion stays smooth without per-vsync Behaviors.

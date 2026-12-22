@@ -40,6 +40,7 @@ Singleton {
     property alias showBluetoothStatus: adapter.showBluetoothStatus
     property alias showGamemodeStatus: adapter.showGamemodeStatus
     property alias liveMediaVisualizer: adapter.liveMediaVisualizer
+    property alias highResolutionVisualizer: adapter.highResolutionVisualizer
     property alias useNotch: adapter.useNotch
     property alias bezelOnCorners: adapter.bezelOnCorners
 
@@ -183,6 +184,7 @@ Singleton {
             property bool showBluetoothStatus: true
             property bool showGamemodeStatus: true
             property bool liveMediaVisualizer: true
+            property bool highResolutionVisualizer: true
             property bool useNotch: false
             property bool bezelOnCorners: false
         }

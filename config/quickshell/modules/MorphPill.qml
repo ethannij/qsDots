@@ -495,7 +495,7 @@ Item {
 
         Item {
             id: mediaSlot
-            property bool shown: (width > 0 || mediaChip.opacity > 0) && !morphPill.pillLock
+            property bool shown: (width > 0 || mediaChip.opacity > 0) && !morphPill.pillLock && !States.gamemode
             // The row gap and the chip's own right padding sit outside the
             // waveform. Fold both into the clock so the bars sit as close
             // to the time as the notification count does on the other side.
